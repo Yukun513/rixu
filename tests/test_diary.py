@@ -96,3 +96,29 @@ class StrengthLibraryTest(unittest.TestCase):
                     'items':[{'cat':'雅思词汇','kind':'知识点','text':'旧记录'}]},self.now)
         self.assertEqual(r['days']['2026-12-14']['study'][0]['text'],'旧记录')
         self.assertEqual(len(r['days']['2026-12-14']['strength']),27)
+
+class MetricTest(unittest.TestCase):
+    # 指标类型：weight_reps / reps(自重次数) / time(秒)，旧存档无 metric 兼容
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        app.DB=Path(self.tmp.name)/'test.db'
+        app.setup()
+        self.now=datetime(2026,12,14,21,40)
+
+    def test_metric_types_and_legacy(self):
+        items=[{'name':'坐式胸肌推举','metric':'weight_reps','w':50,'sets':[12,12,12,10]},
+               {'name':'引体向上','metric':'reps','w':0,'sets':[8,7,6]},
+               {'name':'平板支撑','metric':'time','w':0,'sets':[90,60]},
+               {'name':'高位下拉','w':64,'sets':[12,12]}]  # 旧格式无 metric
+        r=app.data({'day':'2026-12-14','section':'strength','items':items},self.now)
+        got=r['days']['2026-12-14']['strength']
+        self.assertEqual([x.get('metric') for x in got],['weight_reps','reps','time',None])
+        for bad in [
+            {'name':'平板支撑','metric':'time','w':5,'sets':[60]},       # time 不带重量
+            {'name':'引体向上','metric':'reps','w':0,'sets':[201]},      # 次数超上限
+            {'name':'平板支撑','metric':'time','w':0,'sets':[3601]},     # 秒数超上限
+            {'name':'推举','metric':'x','w':50,'sets':[12]},
+        ]:
+            self.assertRaises(ValueError,app.data,
+                {'day':'2026-12-14','section':'strength','items':[bad]},self.now)
