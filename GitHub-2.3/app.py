@@ -1,0 +1,261 @@
+"""日序 · 本机个人习惯记录"""
+import json, base64, uuid, re
+import os, http.client
+import sqlite3
+import webbrowser
+from datetime import date
+from pathlib import Path
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from contextlib import closing
+
+ROOT = Path(__file__).resolve().parent
+DB = Path(os.environ.get('RIXU_DB', ROOT / 'rixu.db'))
+from datetime import datetime, timedelta
+
+WINDOWS = {'sleep': (1080, 360), 'wake': (240, 1080),
+           'breakfast': (240, 630), 'lunch': (630, 930), 'dinner': (930, 1440)}
+
+
+def setup():
+    with closing(sqlite3.connect(DB)) as db, db:
+        db.execute('CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)')
+        db.execute('CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, scores TEXT, note TEXT)')
+        db.execute('CREATE TABLE IF NOT EXISTS pictures(id TEXT PRIMARY KEY, jpg BLOB)')
+        db.execute('CREATE TABLE IF NOT EXISTS journal(day TEXT PRIMARY KEY, body TEXT)')
+
+
+def apply(db, p, now):
+    if not isinstance(p, dict):
+        raise ValueError
+    today = now.date().isoformat()
+    minute = now.hour * 60 + now.minute
+    key = p.get('stamp')
+    action = p.get('timer')
+    ms = int(now.timestamp()*1000)
+    if action is not None:
+        if set(p) != {'timer','key','day'} or action not in ('start','stop') or p['key'] not in ('read','sport','play'):
+            raise ValueError
+        day = (now.date()-timedelta(days=int(minute<359))).isoformat()
+        if p['day'] != day:
+            raise ValueError
+    elif key is not None:
+        if not isinstance(key, str) or set(p) != {'stamp'}:
+            raise ValueError
+        start, end = WINDOWS[key]
+        if not (start <= minute < end if start < end else minute >= start or minute < end):
+            raise ValueError
+        day = (now.date() - timedelta(days=int(key == 'sleep' and minute < 360))).isoformat()
+    else:
+        day = p['day']
+        if date.fromisoformat(day).isoformat() != day or not '1900-01-01' <= day <= today:
+            raise ValueError
+    if db.execute('SELECT 1 FROM days WHERE day=?', (day,)).fetchone():
+        raise ValueError
+    row = db.execute('SELECT body FROM journal WHERE day=?', (day,)).fetchone()
+    entry = json.loads(row[0]) if row else dict(events={}, minutes={}, note='')
+    timers = entry.get('timers', {})
+    if action:
+        k = p['key']
+        cutoff = now.replace(hour=5,minute=59,second=0,microsecond=0)+timedelta(days=int(minute>=359))
+        t = entry.setdefault('timers',{}).setdefault(k,dict(end=int(cutoff.timestamp()*1000),spans=[]))
+        spans=t['spans']
+        running=bool(spans and spans[-1][1] is None)
+        if ms>=t['end'] or running != (action=='stop'):
+            raise ValueError
+        if running:
+            if ms<spans[-1][0]:
+                raise ValueError
+            spans[-1][1]=ms
+        else:
+            entry['minutes'].pop(k,None)
+            spans.append([ms,None])
+    elif key:
+        if key in entry['events']:
+            raise ValueError
+        entry['events'][key] = dict(t=minute, ms=ms, state='desktop')
+    elif 'energy' in p:
+        k = p['energy']
+        if k not in ('breakfast','lunch','dinner') or k not in entry['events']:
+            raise ValueError
+        source = [[m['id'],m['text'],m.get('photo') or '']
+                  for m in entry.get('memories',[]) if m['key']==k]
+        result = p['result']
+        if not source or source != p['source'] or not isinstance(result,dict):
+            raise ValueError
+        if (any(type(result[f]) is not int for f in ('low','high','total'))
+                or not 0 <= result['low'] <= result['total'] <= result['high'] <= 50000
+                or not isinstance(result['detail'],str) or len(result['detail'])>4000):
+            raise ValueError
+        entry.setdefault('energy',{})[k] = {f:result[f] for f in ('low','high','total','detail')}
+    elif 'memory' in p:
+        if set(p)-{'segment'} != {'day','memory','text','photo','id'}:
+            raise ValueError
+        k=p['memory']
+        entry.get('energy',{}).pop(k,None)
+        if k not in entry['events'] and k not in entry['minutes'] and k not in timers:
+            raise ValueError
+        text=p['text']
+        if not isinstance(text,str) or len(text)>500:
+            raise ValueError
+        items=entry.setdefault('memories',[])
+        item=next((m for m in items if m['id']==p['id'] and m['key']==k),None)
+        if p['id'] is None:
+            item=dict(id=uuid.uuid4().hex,key=k,created=ms)
+            items.append(item)
+        if not item:
+            raise ValueError
+        segment=p.get('segment')
+        if segment is not None and (type(segment) is not int or k not in timers or not 0<=segment<len(timers[k]['spans'])):
+            raise ValueError
+        item['segment']=segment
+        item['text']=text
+        if p['photo'] is not None:
+            if not isinstance(p['photo'],str):
+                raise ValueError
+            db.execute('DELETE FROM pictures WHERE id=?',(item.pop('photo',None),))
+            if p['photo']:
+                jpg=base64.b64decode(p['photo'],validate=True)
+                if not jpg.startswith(bytes([255,216,255])) or len(jpg)>1800000:
+                    raise ValueError
+                item['photo']=uuid.uuid4().hex
+                db.execute('INSERT INTO pictures VALUES(?,?)',(item['photo'],jpg))
+        if not text.strip() and not item.get('photo'):
+            items.remove(item)
+    else:
+        if (set(p) != {'day','minutes','note'} or not isinstance(p['note'],str)
+                or len(p['note'])>500 or not isinstance(p['minutes'],dict)
+                or not set(p['minutes']) <= {'sport','read','play'}-set(timers)
+                or any(type(m) is not int or not 0<=m<=1440 for m in p['minutes'].values())):
+            raise ValueError
+        if any(m['key'] in entry['minutes'] and m['key'] not in p['minutes'] for m in entry.get('memories',[])):
+            raise ValueError
+        entry.update(minutes=p['minutes'],note=p['note'])
+    db.execute('INSERT OR REPLACE INTO journal VALUES(?,?)', (day, json.dumps(entry)))
+    return day
+
+
+def plan(db, p, now):
+    day = p['day']
+    if (not isinstance(day, str) or date.fromisoformat(day).isoformat()!=day
+            or not '1900-01-01' <= day <= now.date().isoformat()):
+        raise ValueError
+    action = p['task']
+    if action in ('add', 'edit'):
+        if not isinstance(p['title'], str) or not 1 <= len(p['title'].strip()) <= 200:
+            raise ValueError
+        title = p['title'].strip()
+    if action == 'add':
+        db.execute('INSERT INTO tasks(id,day,title) VALUES(?,?,?)',(uuid.uuid4().hex,day,title))
+    else:
+        if not isinstance(p['id'],str):
+            raise ValueError
+        args = (p['id'],day)
+        if action == 'edit':
+            changed=db.execute('UPDATE tasks SET title=? WHERE id=? AND day=?',(title,*args))
+        elif action == 'check' and type(p['done']) is bool:
+            changed=db.execute('UPDATE tasks SET done=? WHERE id=? AND day=?',(p['done'],*args))
+        elif action == 'delete':
+            changed=db.execute('DELETE FROM tasks WHERE id=? AND day=?',args)
+        else:
+            raise ValueError
+        if not changed.rowcount:
+            raise ValueError
+    return day
+
+
+def data(payload=None, now=None):
+    with closing(sqlite3.connect(DB, timeout=10)) as db, db:
+        db.execute('BEGIN IMMEDIATE' if payload is not None else 'BEGIN')
+        now = now or datetime.now()
+        saved = None
+        if payload is not None:
+            saved = plan(db,payload,now) if isinstance(payload,dict) and 'task' in payload else apply(db,payload,now)
+        plans = {}
+        for d,key,title,done in db.execute('SELECT day,id,title,done FROM tasks ORDER BY rowid'):
+            plans.setdefault(d,[]).append(dict(id=key,title=title,done=bool(done)))
+        days = {d:dict(scores=json.loads(s), note=n, legacy=True)
+                for d,s,n in db.execute('SELECT * FROM days')}
+        days.update({d:json.loads(b) for d,b in db.execute('SELECT * FROM journal')})
+        return dict(today=now.date().isoformat(), days=days, saved=saved, plans=plans)
+
+
+def analyze(token, payload):
+    if not re.fullmatch(r'Bearer [A-Za-z0-9._-]{8,256}',token):
+        return dict(status=401)
+    request = json.loads(payload)
+    if not isinstance(request,dict) or request.get('model') != 'deepseek-flash':
+        raise ValueError
+    connection = http.client.HTTPSConnection('api.deepseek.com', timeout=45)
+    try:
+        connection.request('POST','/chat/completions',payload,
+                           {'Authorization':token,'Content-Type':'application/json'})
+        response = connection.getresponse()
+        if response.status != 200:
+            return dict(status=response.status)
+        content = json.loads(response.read(131072))['choices'][0]['message']['content']
+        return dict(status=200,content=content)
+    except (OSError,http.client.HTTPException,ValueError,KeyError,IndexError,TypeError):
+        return dict(status=0)
+    finally:
+        connection.close()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def reply(self, body, mime='application/json'):
+        if isinstance(body, dict):
+            body = json.dumps(body, ensure_ascii=False).encode()
+        self.send_response(200)
+        self.send_header('Content-Type', mime + '; charset=utf-8')
+        self.send_header('Content-Length', str(len(body)))
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Frame-Options', 'DENY')
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.headers.get('Host') != self.server.addr:
+            return self.send_error(403)
+        if self.path == '/':
+            return self.reply((ROOT/'index.html').read_bytes(), 'text/html')
+        if re.fullmatch(r'/photo/[a-f0-9]{32}',self.path):
+            with closing(sqlite3.connect(DB)) as db:
+                item=db.execute('SELECT jpg FROM pictures WHERE id=?',(self.path[7:],)).fetchone()
+            if item:
+                return self.reply(item[0],'image/jpeg')
+            return self.send_error(404)
+        if self.path == '/data':
+            return self.reply(data())
+        self.send_error(404)
+
+    def do_POST(self):
+        if (self.path not in ('/data','/analyze') or self.headers.get('Host') != self.server.addr or self.headers.get('Origin') != 'http://' + self.server.addr
+                or self.headers.get('Content-Type') != 'application/json'):
+            return self.send_error(403)
+        try:
+            size = int(self.headers['Content-Length'])
+            if self.path == '/analyze' and 0 < size <= 8000000:
+                return self.reply(analyze(self.headers.get('Authorization',''),self.rfile.read(size)))
+            if self.path != '/data' or not 0 < size <= 2500000:
+                raise ValueError
+            self.reply(data(json.loads(self.rfile.read(size))))
+        except (ValueError, TypeError, KeyError):
+            self.send_error(400)
+
+
+if __name__ == '__main__':
+    setup()
+    with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+        server.addr = '127.0.0.1:' + str(server.server_port)
+        url = 'http://' + server.addr
+        print('Rixu', url, '  |  Ctrl+C to stop', flush=True)
+        if not os.getenv('RIXU_TEST'):
+            webbrowser.open(url)
+        if os.getenv('RIXU_TEST') == 'check':
+            raise SystemExit(0)
+        try:
+            server.serve_forever()
+        except KeyboardInterrupt:
+            pass
+
+
