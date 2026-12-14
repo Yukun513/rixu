@@ -1,6 +1,9 @@
 package cn.rixu.journal;
 
 import android.app.*;
+import java.io.*;
+import android.util.Base64;
+import android.net.Uri;
 import android.app.usage.*;
 import android.content.*;
 import android.os.Bundle;
@@ -23,12 +26,30 @@ public class Main extends Activity {
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setBlockNetworkLoads(true);
-        view.setWebChromeClient(new WebChromeClient());
+        view.setWebChromeClient(new WebChromeClient(){
+            @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams args){
+                if(picker!=null) picker.onReceiveValue(null);
+                picker=cb;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                try {startActivityForResult(i,31);}
+                catch(ActivityNotFoundException ex){picker=null;cb.onReceiveValue(null);}
+                return true;
+            }
+        });
         view.setWebViewClient(new WebViewClient(){
             @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) { return true; }
         });
         view.addJavascriptInterface(new Bridge(),"Rixu");
         view.loadUrl("file:///android_asset/index.html");
+    }
+    private ValueCallback<Uri[]> picker;
+    @Override protected void onActivityResult(int code,int result,Intent data){
+        super.onActivityResult(code,result,data);
+        if(code==31 && picker!=null){
+            Uri uri=result==RESULT_OK && data!=null ? data.getData():null;
+            picker.onReceiveValue(uri!=null && "content".equals(uri.getScheme()) ? new Uri[]{uri}:null);
+            picker=null;
+        }
     }
     @Override protected void onResume() {
         super.onResume();
@@ -41,6 +62,28 @@ public class Main extends Activity {
     }
     @Override public void onDestroy() {view.destroy();super.onDestroy();}
     public final class Bridge {
+        private File file(String id) throws IOException {
+            if(id==null || !id.matches("[a-f0-9]{32}"))throw new IOException();
+            return new File(getFilesDir(),id+".jpg");
+        }
+        @JavascriptInterface public String storePhoto(String s){
+            String id=java.util.UUID.randomUUID().toString().replace("-","");
+            try(FileOutputStream f=new FileOutputStream(file(id))){
+                byte[] b=Base64.decode(s,Base64.NO_WRAP);
+                if(b.length>1800000)throw new IOException();
+                f.write(b);return id;
+            } catch(Exception e){removePhoto(id);return "";}
+        }
+        @JavascriptInterface public String photo(String id){
+            try(FileInputStream f=new FileInputStream(file(id))){
+                byte[] b=new byte[(int)file(id).length()];
+                new DataInputStream(f).readFully(b);
+                return Base64.encodeToString(b,Base64.NO_WRAP);
+            } catch(Exception e){return "";}
+        }
+        @JavascriptInterface public void removePhoto(String id){
+            try{file(id).delete();}catch(Exception ignored){}
+        }
         @JavascriptInterface public String read() {return prefs.getString("entries","{}");}
         @JavascriptInterface public boolean save(String s) {return prefs.edit().putString("entries",s).commit();}
         @JavascriptInterface public long now() {return System.currentTimeMillis();}

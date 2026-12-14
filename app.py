@@ -1,5 +1,5 @@
 """日序 · 本机个人习惯记录"""
-import json
+import json, base64, uuid, re
 import os
 import sqlite3
 import webbrowser
@@ -19,6 +19,7 @@ WINDOWS = {'sleep': (1080, 360), 'wake': (240, 1080),
 def setup():
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, scores TEXT, note TEXT)')
+        db.execute('CREATE TABLE IF NOT EXISTS pictures(id TEXT PRIMARY KEY, jpg BLOB)')
         db.execute('CREATE TABLE IF NOT EXISTS journal(day TEXT PRIMARY KEY, body TEXT)')
 
 
@@ -28,7 +29,15 @@ def apply(db, p, now):
     today = now.date().isoformat()
     minute = now.hour * 60 + now.minute
     key = p.get('stamp')
-    if key is not None:
+    action = p.get('timer')
+    ms = int(now.timestamp()*1000)
+    if action is not None:
+        if set(p) != {'timer','key','day'} or action not in ('start','stop') or p['key'] not in ('read','sport','play'):
+            raise ValueError
+        day = (now.date()-timedelta(days=int(minute<359))).isoformat()
+        if p['day'] != day:
+            raise ValueError
+    elif key is not None:
         if not isinstance(key, str) or set(p) != {'stamp'}:
             raise ValueError
         start, end = WINDOWS[key]
@@ -37,22 +46,74 @@ def apply(db, p, now):
         day = (now.date() - timedelta(days=int(key == 'sleep' and minute < 360))).isoformat()
     else:
         day = p['day']
-        if (date.fromisoformat(day).isoformat() != day or not '1900-01-01' <= day <= today
-                or set(p) != {'day', 'minutes', 'note'} or not isinstance(p['note'], str)
-                or len(p['note']) > 500 or not isinstance(p['minutes'], dict)
-                or not set(p['minutes']) <= {'sport', 'read', 'play'}
-                or any(type(m) is not int or not 0 <= m <= 1440 for m in p['minutes'].values())):
+        if date.fromisoformat(day).isoformat() != day or not '1900-01-01' <= day <= today:
             raise ValueError
     if db.execute('SELECT 1 FROM days WHERE day=?', (day,)).fetchone():
         raise ValueError
     row = db.execute('SELECT body FROM journal WHERE day=?', (day,)).fetchone()
     entry = json.loads(row[0]) if row else dict(events={}, minutes={}, note='')
-    if key:
+    timers = entry.get('timers', {})
+    if action:
+        k = p['key']
+        cutoff = now.replace(hour=5,minute=59,second=0,microsecond=0)+timedelta(days=int(minute>=359))
+        t = entry.setdefault('timers',{}).setdefault(k,dict(end=int(cutoff.timestamp()*1000),spans=[]))
+        spans=t['spans']
+        running=bool(spans and spans[-1][1] is None)
+        if ms>=t['end'] or running != (action=='stop'):
+            raise ValueError
+        if running:
+            if ms<spans[-1][0]:
+                raise ValueError
+            spans[-1][1]=ms
+        else:
+            entry['minutes'].pop(k,None)
+            spans.append([ms,None])
+    elif key:
         if key in entry['events']:
             raise ValueError
-        entry['events'][key] = dict(t=minute, ms=int(now.timestamp()*1000), state='desktop')
+        entry['events'][key] = dict(t=minute, ms=ms, state='desktop')
+    elif 'memory' in p:
+        if set(p)-{'segment'} != {'day','memory','text','photo','id'}:
+            raise ValueError
+        k=p['memory']
+        if k not in entry['events'] and k not in entry['minutes'] and k not in timers:
+            raise ValueError
+        text=p['text']
+        if not isinstance(text,str) or len(text)>500:
+            raise ValueError
+        items=entry.setdefault('memories',[])
+        item=next((m for m in items if m['id']==p['id'] and m['key']==k),None)
+        if p['id'] is None:
+            item=dict(id=uuid.uuid4().hex,key=k,created=ms)
+            items.append(item)
+        if not item:
+            raise ValueError
+        segment=p.get('segment')
+        if segment is not None and (type(segment) is not int or k not in timers or not 0<=segment<len(timers[k]['spans'])):
+            raise ValueError
+        item['segment']=segment
+        item['text']=text
+        if p['photo'] is not None:
+            if not isinstance(p['photo'],str):
+                raise ValueError
+            db.execute('DELETE FROM pictures WHERE id=?',(item.pop('photo',None),))
+            if p['photo']:
+                jpg=base64.b64decode(p['photo'],validate=True)
+                if not jpg.startswith(bytes([255,216,255])) or len(jpg)>1800000:
+                    raise ValueError
+                item['photo']=uuid.uuid4().hex
+                db.execute('INSERT INTO pictures VALUES(?,?)',(item['photo'],jpg))
+        if not text.strip() and not item.get('photo'):
+            items.remove(item)
     else:
-        entry.update(minutes=p['minutes'], note=p['note'])
+        if (set(p) != {'day','minutes','note'} or not isinstance(p['note'],str)
+                or len(p['note'])>500 or not isinstance(p['minutes'],dict)
+                or not set(p['minutes']) <= {'sport','read','play'}-set(timers)
+                or any(type(m) is not int or not 0<=m<=1440 for m in p['minutes'].values())):
+            raise ValueError
+        if any(m['key'] in entry['minutes'] and m['key'] not in p['minutes'] for m in entry.get('memories',[])):
+            raise ValueError
+        entry.update(minutes=p['minutes'],note=p['note'])
     db.execute('INSERT OR REPLACE INTO journal VALUES(?,?)', (day, json.dumps(entry)))
     return day
 
@@ -75,6 +136,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(200)
         self.send_header('Content-Type', mime + '; charset=utf-8')
         self.send_header('Content-Length', str(len(body)))
+        self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Frame-Options', 'DENY')
         self.end_headers()
@@ -85,6 +147,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path == '/':
             return self.reply((ROOT/'index.html').read_bytes(), 'text/html')
+        if re.fullmatch(r'/photo/[a-f0-9]{32}',self.path):
+            with closing(sqlite3.connect(DB)) as db:
+                item=db.execute('SELECT jpg FROM pictures WHERE id=?',(self.path[7:],)).fetchone()
+            if item:
+                return self.reply(item[0],'image/jpeg')
+            return self.send_error(404)
         if self.path == '/data':
             return self.reply(data())
         self.send_error(404)
@@ -95,7 +163,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_error(403)
         try:
             size = int(self.headers['Content-Length'])
-            if not 0 < size <= 16384:
+            if not 0 < size <= 2500000:
                 raise ValueError
             self.reply(data(json.loads(self.rfile.read(size))))
         except (ValueError, TypeError, KeyError):
