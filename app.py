@@ -3,6 +3,7 @@ import json, base64, uuid, re
 import os
 import sqlite3
 import webbrowser
+import urllib.request, urllib.error
 from datetime import date
 from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -159,6 +160,27 @@ def data(payload=None, now=None):
         return dict(today=now.date().isoformat(), days=days, saved=saved)
 
 
+ZHIPU_URL = 'https://open.bigmodel.cn/api/paas/v4/chat/completions'
+RECOGNIZE_PROMPT = '识别图中食物，估算总热量(kcal)和蛋白质(g)。只回复JSON：{"name":"食物名","kcal":数字,"protein":数字}'
+
+def recognize(payload, opener=urllib.request.urlopen):
+    """饮食拍照识别代理：浏览器直连智谱会被 CORS 拦，电脑端经本机服务转发。Key 只经本机内存，不落盘。"""
+    if not isinstance(payload, dict) or set(payload) != {'key', 'image'}:
+        raise ValueError
+    key, image = payload['key'], payload['image']
+    if not isinstance(key, str) or not 1 <= len(key) <= 200:
+        raise ValueError
+    if not isinstance(image, str) or not image.startswith('data:image/jpeg;base64,') or len(image) > 2400000:
+        raise ValueError
+    body = json.dumps({'model': 'glm-4.6v-flash', 'messages': [{'role': 'user', 'content': [
+        {'type': 'image_url', 'image_url': {'url': image}},
+        {'type': 'text', 'text': RECOGNIZE_PROMPT}]}]}).encode()
+    req = urllib.request.Request(ZHIPU_URL, data=body, headers={
+        'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key})
+    with opener(req, timeout=60) as r:
+        return json.loads(r.read(1000000))
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, body, mime='application/json'):
         if isinstance(body, dict):
@@ -188,15 +210,18 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if (self.path != '/data' or self.headers.get('Origin') != 'http://' + self.server.addr
+        if (self.path not in ('/data', '/recognize') or self.headers.get('Origin') != 'http://' + self.server.addr
                 or self.headers.get('Content-Type') != 'application/json'):
             return self.send_error(403)
         try:
             size = int(self.headers['Content-Length'])
             if not 0 < size <= 2500000:
                 raise ValueError
-            self.reply(data(json.loads(self.rfile.read(size))))
-        except (ValueError, TypeError, KeyError):
+            payload = json.loads(self.rfile.read(size))
+            self.reply(recognize(payload) if self.path == '/recognize' else data(payload))
+        except urllib.error.HTTPError as e:
+            self.send_error(502 if e.code >= 500 else 400)
+        except (ValueError, TypeError, KeyError, OSError):
             self.send_error(400)
 
 

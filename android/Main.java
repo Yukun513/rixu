@@ -10,6 +10,9 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.webkit.*;
 import android.widget.FrameLayout;
+import java.net.*;
+import java.nio.charset.StandardCharsets;
+import org.json.*;
 
 public class Main extends Activity {
     private WebView view;
@@ -23,6 +26,7 @@ public class Main extends Activity {
         frame.addView(view);
         setContentView(frame);
         view.getSettings().setJavaScriptEnabled(true);
+        view.getSettings().setDomStorageEnabled(true); // 存智谱 Key/蛋白质目标，否则 localStorage 静默失效
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setBlockNetworkLoads(false) // 饮食拍照 AI 识别需联网调国内模型 API;
@@ -83,6 +87,40 @@ public class Main extends Activity {
         }
         @JavascriptInterface public void removePhoto(String id){
             try{file(id).delete();}catch(Exception ignored){}
+        }
+
+        @JavascriptInterface public void recognize(String key, String image, String cbId){
+            // 饮食拍照识别：WebView 直连智谱会被 CORS 拦，改原生 HTTPS 转发，结果经回调回页面
+            new Thread(() -> {
+                String out = "{}";
+                try {
+                    JSONObject msg = new JSONObject().put("role", "user").put("content", new JSONArray()
+                        .put(new JSONObject().put("type", "image_url")
+                            .put("image_url", new JSONObject().put("url", image)))
+                        .put(new JSONObject().put("type", "text")
+                            .put("text", "识别图中食物，估算总热量(kcal)和蛋白质(g)。只回复JSON：{\"name\":\"食物名\",\"kcal\":数字,\"protein\":数字}")));
+                    byte[] body = new JSONObject().put("model", "glm-4.6v-flash")
+                        .put("messages", new JSONArray().put(msg)).toString()
+                        .getBytes(StandardCharsets.UTF_8);
+                    HttpURLConnection c = (HttpURLConnection) new URL(
+                        "https://open.bigmodel.cn/api/paas/v4/chat/completions").openConnection();
+                    c.setRequestMethod("POST");
+                    c.setConnectTimeout(15000); c.setReadTimeout(60000);
+                    c.setRequestProperty("Content-Type", "application/json");
+                    c.setRequestProperty("Authorization", "Bearer " + key);
+                    c.setDoOutput(true);
+                    try (OutputStream os = c.getOutputStream()) { os.write(body); }
+                    InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
+                    if (in != null) try (ByteArrayOutputStream b = new ByteArrayOutputStream()) {
+                        byte[] buf = new byte[8192]; int n;
+                        while ((n = in.read(buf)) > 0 && b.size() < 1000000) b.write(buf, 0, n);
+                        out = b.toString("UTF-8");
+                    }
+                } catch (Exception ignored) {}
+                String js = "window.__rixuCb&&window.__rixuCb[" + JSONObject.quote(cbId) + "]("
+                    + JSONObject.quote(out) + ")";
+                runOnUiThread(() -> view.evaluateJavascript(js, null));
+            }).start();
         }
         @JavascriptInterface public String read() {return prefs.getString("entries","{}");}
         @JavascriptInterface public boolean save(String s) {return prefs.edit().putString("entries",s).commit();}

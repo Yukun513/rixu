@@ -423,7 +423,7 @@ function dietView(){
  let items=db.days[day]?.diet||[],goal=store.get('protein_goal',120)
  let protein=items.reduce((a,x)=>a+x.protein,0),kcal=items.reduce((a,x)=>a+x.kcal,0)
  let pct=Math.min(100,Math.round(protein/goal*100))
- return `<div class="card"><div class="row"><h2>今日饮食</h2><small>蛋白质目标 ${goal}g</small></div>
+ return `<div class="card"><div class="row"><h2>今日饮食</h2><small>蛋白质目标 <input id="proteinGoal" type="number" inputmode="numeric" value="${goal}" style="width:56px"> g</small></div>
   <div style="margin-top:10px">蛋白质 <b>${protein}g</b> / ${goal}g · ${pct}%</div>
   <div class="progress"><i style="width:${pct}%"></i></div>
   <small>今日热量约 ${kcal} kcal${protein<goal?' · 还差 '+(goal-protein)+'g 蛋白质':' · 蛋白质达标 ✓'}</small>
@@ -440,6 +440,7 @@ function dietView(){
 function bindDiet(){
  let sync=()=>{dietForm={name:$('#dietName').value,kcal:$('#dietKcal').value,protein:$('#dietProtein').value}}
  all('#dietName,#dietKcal,#dietProtein').forEach(el=>el.oninput=sync)
+ $('#proteinGoal').onchange=e=>{let g=+e.target.value;if(g>0){store.set('protein_goal',g);render()}}
  $('#zhipuKey').onchange=e=>store.set('zhipu_key',e.target.value.trim())
  $('#addDiet').onclick=()=>{
   sync();let name=dietForm.name.trim(),kcal=+dietForm.kcal,protein=+dietForm.protein
@@ -460,13 +461,18 @@ function bindDiet(){
    let c=document.createElement('canvas'),scale=Math.min(1,1024/Math.max(img.width,img.height))
    c.width=Math.round(img.width*scale);c.height=Math.round(img.height*scale)
    c.getContext('2d').drawImage(img,0,0,c.width,c.height);URL.revokeObjectURL(url)
-   let r=await fetch('https://open.bigmodel.cn/api/paas/v4/chat/completions',{method:'POST',
-    headers:{'Content-Type':'application/json','Authorization':'Bearer '+key},
-    body:JSON.stringify({model:'glm-4.6v-flash',messages:[{role:'user',content:[
-     {type:'image_url',image_url:{url:c.toDataURL('image/jpeg',.8)}},
-     {type:'text',text:'识别图中食物，估算总热量(kcal)和蛋白质(g)。只回复JSON：{"name":"食物名","kcal":数字,"protein":数字}'}]}]})})
-   if(!r.ok)throw Error()
-   let j=await r.json(),text=j.choices[0].message.content
+   let image=c.toDataURL('image/jpeg',.8),j
+   if(window.Rixu&&Rixu.recognize){ // 安卓：原生桥转发（WebView 直连会被 CORS 拦）
+    j=await new Promise((res,rej)=>{let id='cb'+Date.now();window.__rixuCb=window.__rixuCb||{}
+     window.__rixuCb[id]=t=>{try{res(JSON.parse(t))}catch{rej(Error())}}
+     setTimeout(()=>rej(Error()),70000);Rixu.recognize(key,image,id)})
+   }else{ // 电脑：经本机 app.py /recognize 转发
+    let r=await fetch('/recognize',{method:'POST',headers:{'Content-Type':'application/json'},
+     body:JSON.stringify({key,image})})
+    if(!r.ok)throw Error()
+    j=await r.json()
+   }
+   let text=j.choices[0].message.content
    let m=text.match(/\{[^}]+\}/),v=JSON.parse(m[0])
    dietForm={name:String(v.name||'这一餐'),kcal:v.kcal,protein:v.protein};render()
    toast('识别完成，确认数值后记入')
