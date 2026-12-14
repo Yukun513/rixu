@@ -70,3 +70,29 @@ class SectionTest(unittest.TestCase):
             {'day':'2026-12-15','section':'diet','items':[]},
         ]:
             self.assertRaises(ValueError,app.data,bad,self.now)
+
+class StrengthLibraryTest(unittest.TestCase):
+    # 2026-12-14 运动大改：动作库整批存档（含自重动作 w=0）与旧 study 数据兼容
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        app.DB=Path(self.tmp.name)/'test.db'
+        app.setup()
+        self.now=datetime(2026,12,14,21,30)
+
+    def test_full_library_batch_and_legacy_study(self):
+        names=['坐式胸肌推举','蝴蝶机夹胸','史密斯卧推','上斜哑铃卧推','双杠臂屈伸',
+               '高位下拉','坐姿划船','杠铃划船','引体向上','直臂下压',
+               '坐姿推肩','侧平举','反向蝴蝶机','面拉',
+               '二头弯举','锤式弯举','绳索下压','坐姿臂屈伸',
+               '腿举','深蹲','腿屈伸','腿弯举','提踵','臀推',
+               '平板支撑','卷腹','悬垂举腿']
+        items=[{'name':n,'w':0 if n in ('双杠臂屈伸','引体向上','平板支撑','卷腹','悬垂举腿') else 50,
+                'sets':[12,12,10]} for n in names]
+        r=app.data({'day':'2026-12-14','section':'strength','items':items},self.now)
+        self.assertEqual(len(r['days']['2026-12-14']['strength']),27)
+        # 旧学习数据仍可写入/保留，不因板块移除报错
+        r=app.data({'day':'2026-12-14','section':'study',
+                    'items':[{'cat':'雅思词汇','kind':'知识点','text':'旧记录'}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['study'][0]['text'],'旧记录')
+        self.assertEqual(len(r['days']['2026-12-14']['strength']),27)

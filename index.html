@@ -38,11 +38,33 @@ article{display:flex;gap:12px;border:1px solid #e4e9e1;padding:12px;border-radiu
 .field{display:block;width:100%;border:1px solid #e3e7e0;background:#fafbf8;padding:10px 12px;border-radius:12px;margin:6px 0}
 .progress{height:10px;background:#f0f1ed;border-radius:8px;overflow:hidden;margin:8px 0}
 .progress i{display:block;height:100%;background:var(--green)}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:10px}
+.extile{position:relative;background:white;border:1px solid #e5e9e1;border-radius:18px;padding:12px 6px 10px;text-align:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.extile b{display:block;font-size:13px;margin-top:4px}
+.extile small{font-size:11px}
+.extile.sel{border-color:var(--green);box-shadow:0 0 0 2px #23645033}
+.extile.hasdone{background:#eef6f0}
+.extile.dragging{box-shadow:0 10px 24px #203b3240;transform:scale(1.06);opacity:.95}
+.extile.placeholder{border-style:dashed;background:#f1f3ee}
+.exicon{display:block;width:46px;height:46px;margin:0 auto;color:var(--green)}
+.exicon svg{width:100%;height:100%}
+.exbadge{position:absolute;top:6px;right:6px;background:var(--green);color:white;font-size:11px;border-radius:999px;padding:1px 7px}
+.bodymap{padding:18px 20px}
+.bodyrow{display:flex;justify-content:center;gap:28px}
+.bodyrow figure{margin:0;text-align:center}
+.bodyrow figcaption{color:var(--muted);font-size:12px;margin-top:2px}
+.bodyfig{height:230px;max-width:38vw}
+.legend{display:flex;align-items:center;gap:3px;justify-content:center;margin-top:8px;color:var(--muted);font-size:11px}
+.legend i{width:22px;height:10px;border-radius:3px;display:inline-block}
+.keyrow{display:flex;gap:8px;align-items:center}
+.keyrow .field{flex:1;margin:6px 0}
+.keyrow .run{flex:none}
+
 </style>
 <header><div class="flex brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#205e49"/><circle cx="18" cy="16" r="8" fill="#f9cd71"/><path d="M5 18 Q14 16 20 21 T31 19V29H5" fill="#205e49"/><path d="M6 18 Q13 17 20 21 T30 19 M8 24 Q15 23 22 27" stroke="#fffce0" fill="none" stroke-width="2" stroke-linecap="round"/></svg><strong>日序</strong></div>
 <nav><button>每日打卡</button><button>周报</button><button>月报</button></nav>
 <button id="config" title="查看评分规则" class="flex"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7h6m4 0h8M3 17h11m4 0h3"/><circle cx="11" cy="7" r="2.5"/><circle cx="16" cy="17" r="2.5"/></svg>规则</button></header>
-<main><div class="sections" id="sections"><button data-sec="home">每日打卡</button><button data-sec="sport">🏋 运动</button><button data-sec="diet">🍚 饮食</button><button data-sec="study">📚 学习</button></div><div class="row title"><h1></h1><div class="flex dates"><button id="prev" aria-label="上一期">◀</button><div id="period"></div><button id="next" aria-label="下一期">▶</button><button id="now" class="link">今天</button></div></div><button hidden id="ongoing"></button><section id="view"></section></main>
+<main><div class="sections" id="sections"><button data-sec="home">每日打卡</button><button data-sec="sport">🏋 运动</button><button data-sec="diet">🍚 饮食</button></div><div class="row title"><h1></h1><div class="flex dates"><button id="prev" aria-label="上一期">◀</button><div id="period"></div><button id="next" aria-label="下一期">▶</button><button id="now" class="link">今天</button></div></div><button hidden id="ongoing"></button><section id="view"></section></main>
 <footer><span>✦</span><div id="quote"></div></footer>
 <dialog><div class="row"><h2>评分规则</h2><button type="button" id="close">✕</button></div>
 <div id="device"></div>
@@ -361,11 +383,57 @@ function plot(vals){
 }
 function panel(title,status,score,content,saved=true){return `<div class="card overview">${art}<div class="row"><h2>${title}</h2><span class="tag ${saved?'saved':''}">${status}</span></div><div class="scoreBox"><span class="score">${score}</span><small> / 10</small></div>${content}</div>`}
 
-// ===== 运动 / 饮食 / 学习三板块（Fork 改造）=====
-let section='home',exState=null,dietForm={name:'',kcal:'',protein:''},studyCat='六级听力',studyKind='知识点',studyText=''
-const EX_DEFAULT=[['坐式胸肌推举',50,2.5],['高位下拉',64,2],['坐姿臂屈伸',77,2.5],['二头弯举',32,2],['腿弯举',43,2.5]]
-const STUDY_CATS={'英语':['六级听力','六级作文','长难句','雅思词汇'],'专业':['统计学','计量经济学','金融工具','SQL/Python','AI Agent']}
-const store={get(k,d){try{let v=localStorage.getItem('rixu_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('rixu_'+k,JSON.stringify(v))}catch{}}}
+// ===== 运动 / 饮食两板块（Fork 改造；学习板块已移除，旧 study 数据保留兼容）=====
+let section='home',exState=null,exSel=null,exFilter='全部',dietForm={name:'',kcal:'',protein:''}
+const store={get(k,d){try{let v=localStorage.getItem('rixu_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('rixu_'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('rixu_'+k)}catch{}}}
+// 动作库：[名称, 分组, 主肌群, 辅助肌群, 默认重量kg, 步进, 默认次数, 图标, 自重动作]
+const EX_LIB=[
+ ['坐式胸肌推举','胸','chest',[],50,2.5,12,'press',0],['蝴蝶机夹胸','胸','chest',[],30,2.5,12,'fly',0],
+ ['史密斯卧推','胸','chest',['triceps'],40,2.5,10,'bench',0],['上斜哑铃卧推','胸','chest',['shoulder'],15,2.5,10,'incline',0],
+ ['双杠臂屈伸','胸','chest',['triceps'],0,2.5,8,'dip',1],
+ ['高位下拉','背','back',['biceps'],64,2,12,'pulldown',0],['坐姿划船','背','back',['biceps'],45,2.5,12,'row',0],
+ ['杠铃划船','背','back',['biceps'],40,2.5,10,'barrow',0],['引体向上','背','back',['biceps'],0,2.5,6,'pullup',1],
+ ['直臂下压','背','back',[],20,2.5,12,'straight',0],
+ ['坐姿推肩','肩','shoulder',['triceps'],25,2.5,10,'ohp',0],['侧平举','肩','shoulder',[],8,1,15,'lateral',0],
+ ['反向蝴蝶机','肩','shoulder',['back'],25,2.5,12,'rearfly',0],['面拉','肩','shoulder',['back'],15,2.5,15,'facepull',0],
+ ['二头弯举','手臂','biceps',[],32,2,12,'curl',0],['锤式弯举','手臂','biceps',[],14,1,12,'hammer',0],
+ ['绳索下压','手臂','triceps',[],25,2.5,12,'pushdown',0],['坐姿臂屈伸','手臂','triceps',[],77,2.5,12,'triext',0],
+ ['腿举','腿','quad',['glute'],100,5,12,'legpress',0],['深蹲','腿','quad',['glute','ham'],60,2.5,8,'squat',0],
+ ['腿屈伸','腿','quad',[],40,2.5,12,'legext',0],['腿弯举','腿','ham',[],43,2.5,15,'legcurl',0],
+ ['提踵','腿','calf',[],40,2.5,15,'calf',0],['臀推','腿','glute',['ham'],60,5,10,'hipthrust',0],
+ ['平板支撑','核心','core',[],0,0,60,'plank',1],['卷腹','核心','core',[],0,0,15,'crunch',1],
+ ['悬垂举腿','核心','core',[],0,0,10,'legraise',1]]
+const MUSCLE_CN={chest:'胸',back:'背',shoulder:'肩',biceps:'肱二头',triceps:'肱三头',core:'腹',quad:'股四头',ham:'腘绳',glute:'臀',calf:'小腿'}
+// 内联 SVG 线条示意图（无外链、无 emoji）
+const EX_ICON={
+press:'<circle cx="15" cy="13" r="4"/><path d="M15 17v13M15 21h15M30 15v12M37 8v28M30 27h7M15 30l-5 10M15 30l7 10"/>',
+fly:'<circle cx="24" cy="12" r="4"/><path d="M24 16v14M24 20L10 14M24 20l14-6M8 8v16M40 8v16M24 30l-6 10M24 30l6 10"/>',
+bench:'<circle cx="12" cy="26" r="4"/><path d="M16 27h20M8 34h32M14 34v6M34 34v6M24 27V14M14 14h20M14 10v8M34 10v8"/>',
+incline:'<circle cx="14" cy="20" r="4"/><path d="M17 23l14 8M8 36h30M30 31v7M22 18l6-8M28 10l4 4M20 14l4 4"/>',
+dip:'<circle cx="24" cy="10" r="4"/><path d="M24 14v12M24 18l-10 6M24 18l10 6M8 24h10M30 24h10M10 24v14M38 24v14M24 26l-4 12M24 26l5 10"/>',
+pulldown:'<circle cx="24" cy="22" r="4"/><path d="M10 8h28M24 8v6M14 8l6 12M34 8l-6 12M24 26v8M16 40h16M24 34l-6 6M24 34l6 6"/>',
+row:'<circle cx="16" cy="16" r="4"/><path d="M16 20v10M16 24l14 2M30 18v16M36 20v12M16 30l10 8M16 30l-4 10M8 40h14"/>',
+barrow:'<circle cx="14" cy="14" r="4"/><path d="M16 18l12 6M20 20l6 12M26 32h14M26 26v12M40 26v12M28 24l-8 14M28 24l4 14"/>',
+pullup:'<path d="M8 8h32"/><circle cx="24" cy="18" r="4"/><path d="M18 8l4 8M30 8l-4 8M24 22v10M24 32l-5 10M24 32l5 10"/>',
+straight:'<circle cx="16" cy="16" r="4"/><path d="M16 20v12M16 22l16-8M32 8v10M38 8v20M32 14h6M16 32l-5 9M16 32l7 9"/>',
+ohp:'<circle cx="24" cy="16" r="4"/><path d="M24 20v12M24 22L12 12M24 22l12-10M8 12h8M32 12h8M24 32l-6 9M24 32l6 9"/>',
+lateral:'<circle cx="24" cy="13" r="4"/><path d="M24 17v14M24 20L9 15M24 20l15-5M6 11v8M42 11v8M24 31l-6 10M24 31l6 10"/>',
+rearfly:'<circle cx="24" cy="13" r="4"/><path d="M24 17v14M24 21L8 24M24 21l16 3M6 18v14M42 18v14M24 31l-6 10M24 31l6 10"/>',
+facepull:'<circle cx="16" cy="15" r="4"/><path d="M16 19v13M16 22l12-4M28 18l10-6M38 6v18M16 32l-5 9M16 32l7 9"/>',
+curl:'<circle cx="20" cy="12" r="4"/><path d="M20 16v14M20 20l8 6M28 26l2-8M24 18h12M20 30l-6 11M20 30l6 11"/>',
+hammer:'<circle cx="20" cy="12" r="4"/><path d="M20 16v14M20 20l9 4M29 24v-9M25 15h8M20 30l-6 11M20 30l6 11"/>',
+pushdown:'<circle cx="18" cy="14" r="4"/><path d="M18 18v13M18 21l10 3M28 24v8M34 6v14M28 20h6M18 31l-5 10M18 31l6 10"/>',
+triext:'<circle cx="16" cy="15" r="4"/><path d="M16 19v11M16 22h14M30 16v12M37 10v26M30 28h7M16 30l10 8M16 30l-4 10"/>',
+legpress:'<circle cx="14" cy="14" r="4"/><path d="M15 18l8 10M23 28l12-8M35 12v20M29 20h12M12 34h18M18 28l-4 10"/>',
+squat:'<circle cx="22" cy="9" r="4"/><path d="M22 13v10M14 15h18M22 18l-8 4M22 18l9 3M22 23l-9 7 2 11M22 23l10 6-1 12"/>',
+legext:'<circle cx="15" cy="13" r="4"/><path d="M15 17v11M15 28h12l8-6M35 22v10M10 38h24M15 28l-3 10"/>',
+legcurl:'<circle cx="13" cy="24" r="4"/><path d="M17 25h16l6-9M39 16v12M8 34h34M20 25v9M33 25v9"/>',
+calf:'<circle cx="24" cy="9" r="4"/><path d="M24 13v14M24 17l-10 5M24 17l10 5M24 27l-5 12M24 27l5 12M12 43h24M14 39h6M28 39h6"/>',
+hipthrust:'<circle cx="12" cy="22" r="4"/><path d="M15 24l13 4M28 28l8 9M36 37v5M8 34h12M20 28l2 12M24 24h12M24 20v8M36 20v8"/>',
+plank:'<circle cx="10" cy="20" r="4"/><path d="M13 23l20 6M15 24l-2 12M33 29l7 9M6 40h36"/>',
+crunch:'<circle cx="15" cy="18" r="4"/><path d="M17 21l10 8M27 29l9-7M36 22l2 12M8 38h32M18 29l-6 9"/>',
+legraise:'<path d="M8 8h32"/><circle cx="24" cy="17" r="4"/><path d="M19 8l3 7M29 8l-3 7M24 21v8M24 29l11 7M24 29l3 13"/>'}
+function exIcon(k){return `<svg viewBox="0 0 48 48" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${EX_ICON[k]||EX_ICON.press}</svg>`}
 function lastStrength(name){
  for(let d of Object.keys(db.days).sort().reverse()){
   if(d>=day)continue
@@ -375,11 +443,16 @@ function lastStrength(name){
  return null
 }
 function initEx(){
- let tpl=store.get('ex_templates',EX_DEFAULT)
- exState=tpl.map(([name,w,step])=>{
+ let order=store.get('ex_order',[])
+ let lib=[...EX_LIB].sort((a,b)=>{
+  let ia=order.indexOf(a[0]),ib=order.indexOf(b[0])
+  return (ia<0?999:ia)-(ib<0?999:ib)
+ })
+ exState=lib.map(([name,group,muscle,sub,w,step,reps,icon,bw])=>{
   let last=lastStrength(name),today=(db.days[day]?.strength||[]).find(x=>x.name===name)
-  return {name,step,w:today?today.w:(last?last.w:w),last,open:false,
-   sets:today?today.sets.map(r=>({reps:r,done:true})):(last?last.sets:[12,12,12]).map(r=>({reps:r,done:false}))}
+  return {name,group,muscle,sub,step,icon,bw,unit:name==='平板支撑'?'秒':'次',
+   w:today?today.w:(last?last.w:w),last,
+   sets:today?today.sets.map(r=>({reps:r,done:true})):(last?last.sets:[reps,reps,reps]).map(r=>({reps:r,done:false}))}
  })
 }
 async function saveSection(sec,items,msg){
@@ -388,41 +461,168 @@ async function saveSection(sec,items,msg){
  catch{toast('保存失败，请重试')}
  finally{writing=false}
 }
+function muscleVolume(){
+ let vol={}
+ for(let e of exState){
+  let done=e.sets.filter(s=>s.done)
+  if(!done.length)continue
+  let v=done.reduce((a,s)=>a+s.reps*(e.w>0?e.w:30),0)
+  vol[e.muscle]=(vol[e.muscle]||0)+v
+  for(let m of e.sub)vol[m]=(vol[m]||0)+v*0.5
+ }
+ return vol
+}
+function muscleColor(v){
+ if(!v)return '#e9ebe6'
+ if(v<600)return '#f7cfc9'
+ if(v<1500)return '#f2a49c'
+ if(v<3000)return '#e66a5f'
+ if(v<5000)return '#d63a30'
+ return '#a31616'
+}
+function bodyMap(){
+ let vol=muscleVolume(),c=m=>muscleColor(vol[m])
+ let done=exState.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0)
+ let trained=Object.keys(vol).map(m=>MUSCLE_CN[m]).join('、')
+ let shape=(m,d)=>`<path d="${d}" fill="${c(m)}" stroke="#c9cdc4" stroke-width="1"><title>${MUSCLE_CN[m]}</title></path>`
+ let ell=(m,cx,cy,rx,ry)=>`<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="${c(m)}" stroke="#c9cdc4"><title>${MUSCLE_CN[m]}</title></ellipse>`
+ let front=`<svg viewBox="0 0 120 215" class="bodyfig" aria-label="正面肌群图">
+  <circle cx="60" cy="17" r="11" fill="#f0eee8" stroke="#c9cdc4"/>
+  <path d="M46 30h28l4 62H42Z" fill="#f4f4ef" stroke="#c9cdc4"/>
+  ${ell('shoulder',39,40,10,8)}${ell('shoulder',81,40,10,8)}
+  ${shape('chest','M44 38Q60 34 60 54Q45 57 42 46Z')}${shape('chest','M76 38Q60 34 60 54Q75 57 78 46Z')}
+  ${ell('biceps',29,64,7,14)}${ell('biceps',91,64,7,14)}
+  <path d="M24 78l-4 26M96 78l4 26" stroke="#c9cdc4" stroke-width="7" stroke-linecap="round"/>
+  ${shape('core','M50 58h20v34H50Z')}
+  <path d="M50 69h20M50 80h20M60 58v34" stroke="#ffffff88" fill="none"/>
+  ${ell('quad',48,122,11,25)}${ell('quad',72,122,11,25)}
+  ${ell('calf',48,172,8,19)}${ell('calf',72,172,8,19)}
+  <path d="M42 196h13M65 196h13" stroke="#c9cdc4" stroke-width="5" stroke-linecap="round"/></svg>`
+ let back=`<svg viewBox="0 0 120 215" class="bodyfig" aria-label="背面肌群图">
+  <circle cx="60" cy="17" r="11" fill="#f0eee8" stroke="#c9cdc4"/>
+  ${ell('shoulder',39,40,10,8)}${ell('shoulder',81,40,10,8)}
+  ${shape('back','M43 34Q60 30 77 34L74 80Q60 88 46 80Z')}
+  <path d="M60 36v44" stroke="#ffffff88"/>
+  ${ell('triceps',29,64,7,14)}${ell('triceps',91,64,7,14)}
+  <path d="M24 78l-4 26M96 78l4 26" stroke="#c9cdc4" stroke-width="7" stroke-linecap="round"/>
+  ${ell('glute',50,98,11,10)}${ell('glute',70,98,11,10)}
+  ${ell('ham',48,130,11,23)}${ell('ham',72,130,11,23)}
+  ${ell('calf',48,176,9,18)}${ell('calf',72,176,9,18)}
+  <path d="M42 200h13M65 200h13" stroke="#c9cdc4" stroke-width="5" stroke-linecap="round"/></svg>`
+ return `<div class="card bodymap"><div class="row"><h2>今日全身锻炼图</h2><small>已完成 ${done} 组</small></div>
+  <div class="bodyrow"><figure>${front}<figcaption>正面</figcaption></figure><figure>${back}<figcaption>背面</figcaption></figure></div>
+  <div class="help">${trained?'已练：'+trained+'。练得越多，红色越深。':'还没开练，肌群都是浅灰。打勾一组，这里就红一块。'}</div>
+  <div class="legend"><span>少</span>${[0,300,1000,2200,4000,6000].map(v=>`<i style="background:${muscleColor(v)}"></i>`).join('')}<span>多</span></div></div>`
+}
 function sportView(){
  if(!exState)initEx()
- let done=exState.reduce((a,e)=>a+e.sets.filter(s=>s.done).length,0)
- return `<div class="row" style="margin-bottom:10px"><h2>无氧训练</h2><small>已完成 ${done} 组 · 点动作展开</small></div>`+
- exState.map((e,i)=>{let d=e.sets.filter(s=>s.done).length
-  return `<div class="excard"><div class="exhead" data-open="${i}">
-   <span><b>${esc(e.name)}</b><br><small>${e.last?`上次 ${e.last.w}kg×${e.last.sets.join('/')}次 · ${e.last.day.slice(5)}`:'暂无上次记录'}</small></span>
-   <span style="text-align:right"><b>${e.w}kg</b><br><small>${d}/${e.sets.length} 组 ${e.open?'▾':'▸'}</small></span></div>
-  ${e.open?`<div class="row" style="margin:10px 0"><small>本次重量</small><span>
-    <button class="stepbtn" data-w="${i},-1">−${e.step}</button> <b style="font-size:18px">${e.w}kg</b>
-    <button class="stepbtn" data-w="${i},1">+${e.step}</button></span></div>
-   ${e.sets.map((s,j)=>`<div class="setrow"><div class="chk ${s.done?'on':''}" data-chk="${i},${j}">${s.done?'✓':''}</div>
-    <span>第${j+1}组</span><span style="margin-left:auto">
-    <button class="stepbtn" data-rep="${i},${j},-1">−</button> <b>${s.reps} 次</b>
-    <button class="stepbtn" data-rep="${i},${j},1">+</button></span></div>`).join('')}
-   <button class="link" data-addset="${i}">+ 加一组</button>`:''}</div>`}).join('')+
+ let groups=['全部','胸','背','肩','手臂','腿','核心']
+ let list=exState.filter(e=>exFilter==='全部'||e.group===exFilter)
+ let sel=exState.find(e=>e.name===exSel)
+ return bodyMap()+
+ `<div class="row" style="margin:14px 0 8px"><h2>无氧训练</h2><small>点图标记录 · 长按拖动排序</small></div>
+  <div>${groups.map(g=>`<span class="chip ${exFilter===g?'on':''}" data-filter="${g}">${g}</span>`).join('')}</div>
+  <div class="exgrid" id="exGrid">${list.map(e=>{
+   let d=e.sets.filter(s=>s.done).length
+   return `<div class="extile ${d?'hasdone':''} ${exSel===e.name?'sel':''}" data-tile="${esc(e.name)}" role="button" aria-label="${esc(e.name)}">
+    ${d?`<span class="exbadge">${d}/${e.sets.length}</span>`:''}
+    <span class="exicon">${exIcon(e.icon)}</span>
+    <b>${esc(e.name)}</b>
+    <small>${e.group} · ${e.last?'上次 '+e.last.w+'kg':(e.w?e.w+'kg':'自重')}</small></div>`}).join('')}</div>`+
+ (sel?exDetail(sel):`<div class="help" style="margin-top:10px">点一个动作图标，下面展开逐组记录；全部练完点「存档本批次」一键存整批。</div>`)+
  `<button class="primary" id="archiveEx">存档本批次</button>
-  <div class="help">存档后折叠行上的「上次」更新为今天，下次打开直接对照选重量。</div>`
+  <div class="help">存档后图标上的「上次」更新为今天，下次打开直接对照选重量。</div>`
+}
+function exDetail(e){
+ let i=exState.indexOf(e),d=e.sets.filter(s=>s.done).length
+ return `<div class="excard" id="exDetail">
+  <div class="row"><span><b style="font-size:17px">${esc(e.name)}</b> <small>${e.group} · ${MUSCLE_CN[e.muscle]}</small><br>
+  <small>${e.last?`上次 ${e.last.w}kg×${e.last.sets.join('/')} ${e.unit} · ${e.last.day.slice(5)}`:'暂无上次记录'}</small></span>
+  <span style="text-align:right"><small>${d}/${e.sets.length} 组</small><br><button class="link" id="closeEx">收起</button></span></div>
+  ${e.step?`<div class="row" style="margin:10px 0"><small>本次重量${e.bw?'（0=自重，>0 为负重）':''}</small><span>
+   <button class="stepbtn" data-w="-1">−${e.step}</button> <b style="font-size:18px">${e.w}kg</b>
+   <button class="stepbtn" data-w="1">+${e.step}</button></span></div>`:''}
+  ${e.sets.map((s,j)=>`<div class="setrow"><div class="chk ${s.done?'on':''}" data-chk="${j}">${s.done?'✓':''}</div>
+   <span>第${j+1}组</span><span style="margin-left:auto">
+   <button class="stepbtn" data-rep="${j},-1">−</button> <b>${s.reps} ${e.unit}</b>
+   <button class="stepbtn" data-rep="${j},1">+</button></span></div>`).join('')}
+  <button class="link" id="addSet">+ 加一组</button></div>`
 }
 function bindSport(){
- all('[data-open]').forEach(el=>el.onclick=()=>{let e=exState[+el.dataset.open];e.open=!e.open;render()})
- all('[data-w]').forEach(el=>el.onclick=()=>{let [i,d]=el.dataset.w.split(',').map(Number);exState[i].w=Math.round((exState[i].w+d*exState[i].step)*10)/10;render()})
- all('[data-chk]').forEach(el=>el.onclick=()=>{let [i,j]=el.dataset.chk.split(',').map(Number);exState[i].sets[j].done=!exState[i].sets[j].done;render()})
- all('[data-rep]').forEach(el=>el.onclick=()=>{let [i,j,d]=el.dataset.rep.split(',').map(Number);exState[i].sets[j].reps=Math.max(1,exState[i].sets[j].reps+d);render()})
- all('[data-addset]').forEach(el=>el.onclick=()=>{exState[+el.dataset.addset].sets.push({reps:12,done:false});render()})
+ all('[data-filter]').forEach(el=>el.onclick=()=>{exFilter=el.dataset.filter;render()})
+ let justDragged=false
+ all('[data-tile]').forEach(tile=>{
+  tile.onclick=()=>{
+   if(justDragged)return
+   exSel=exSel===tile.dataset.tile?null:tile.dataset.tile;render()
+   $('#exDetail')?.scrollIntoView({block:'nearest',behavior:'smooth'})
+  }
+  tile.onpointerdown=ev=>{
+   if(ev.button&&ev.button!==0)return
+   let sx=ev.clientX,sy=ev.clientY,timer=setTimeout(()=>startDrag(ev),380)
+   let cancel=()=>{clearTimeout(timer);tile.removeEventListener('pointermove',move);tile.removeEventListener('pointerup',cancel);tile.removeEventListener('pointercancel',cancel)}
+   let move=e2=>{if(Math.hypot(e2.clientX-sx,e2.clientY-sy)>10)cancel()}
+   tile.addEventListener('pointermove',move)
+   tile.addEventListener('pointerup',cancel)
+   tile.addEventListener('pointercancel',cancel)
+   function startDrag(e0){
+    cancel();justDragged=true
+    if(navigator.vibrate)navigator.vibrate(30)
+    let r=tile.getBoundingClientRect()
+    let ph=document.createElement('div');ph.className='extile placeholder';ph.style.height=r.height+'px'
+    tile.after(ph)
+    tile.classList.add('dragging')
+    Object.assign(tile.style,{position:'fixed',left:r.left+'px',top:r.top+'px',width:r.width+'px',zIndex:50,pointerEvents:'none'})
+    let ox=e0.clientX-r.left,oy=e0.clientY-r.top
+    let onMove=e2=>{
+     e2.preventDefault()
+     tile.style.left=(e2.clientX-ox)+'px';tile.style.top=(e2.clientY-oy)+'px'
+     let under=document.elementFromPoint(e2.clientX,e2.clientY)?.closest?.('[data-tile]')
+     if(under&&under!==tile){
+      let ur=under.getBoundingClientRect()
+      let before=e2.clientY<ur.top+ur.height/2||(Math.abs(e2.clientY-(ur.top+ur.height/2))<ur.height/2&&e2.clientX<ur.left+ur.width/2)
+      under.parentNode.insertBefore(ph,before?under:under.nextSibling)
+     }
+    }
+    let onUp=()=>{
+     document.removeEventListener('pointermove',onMove)
+     document.removeEventListener('pointerup',onUp)
+     document.removeEventListener('pointercancel',onUp)
+     ph.replaceWith(tile)
+     tile.classList.remove('dragging');tile.removeAttribute('style')
+     // 保存新顺序：可见图标的新次序回填到全局顺序的对应位置
+     let visible=all('[data-tile]').map(t=>t.dataset.tile)
+     let global=exState.map(e=>e.name),vi=0
+     let merged=global.map(n=>visible.includes(n)?visible[vi++]:n)
+     store.set('ex_order',merged)
+     exState.sort((a,b)=>merged.indexOf(a.name)-merged.indexOf(b.name))
+     setTimeout(()=>justDragged=false,50)
+     toast('顺序已保存')
+    }
+    document.addEventListener('pointermove',onMove,{passive:false})
+    document.addEventListener('pointerup',onUp)
+    document.addEventListener('pointercancel',onUp)
+   }
+  }
+ })
+ let sel=exState.find(e=>e.name===exSel)
+ if(sel){
+  $('#closeEx').onclick=()=>{exSel=null;render()}
+  all('[data-w]').forEach(el=>el.onclick=()=>{sel.w=Math.max(0,Math.round((sel.w+Number(el.dataset.w)*sel.step)*10)/10);render()})
+  all('[data-chk]').forEach(el=>el.onclick=()=>{let s=sel.sets[+el.dataset.chk];s.done=!s.done;render()})
+  all('[data-rep]').forEach(el=>el.onclick=()=>{let [j,d]=el.dataset.rep.split(',').map(Number);sel.sets[j].reps=Math.max(1,sel.sets[j].reps+d);render()})
+  $('#addSet').onclick=()=>{sel.sets.push({reps:sel.sets.at(-1)?.reps||12,done:false});render()}
+ }
  $('#archiveEx').onclick=()=>{
   let items=exState.map(e=>({name:e.name,w:e.w,sets:e.sets.filter(s=>s.done).map(s=>s.reps)})).filter(x=>x.sets.length)
   if(!items.length)return toast('还没有打勾的组，先练一组再存档')
-  exState=null;saveSection('strength',items,'本批次已存档')
+  exState=null;exSel=null;saveSection('strength',items,'本批次已存档')
  }
 }
 function dietView(){
  let items=db.days[day]?.diet||[],goal=store.get('protein_goal',120)
  let protein=items.reduce((a,x)=>a+x.protein,0),kcal=items.reduce((a,x)=>a+x.kcal,0)
- let pct=Math.min(100,Math.round(protein/goal*100))
+ let pct=Math.min(100,Math.round(protein/goal*100)),savedKey=store.get('zhipu_key','')
  return `<div class="card"><div class="row"><h2>今日饮食</h2><small>蛋白质目标 <input id="proteinGoal" type="number" inputmode="numeric" value="${goal}" style="width:56px"> g</small></div>
   <div style="margin-top:10px">蛋白质 <b>${protein}g</b> / ${goal}g · ${pct}%</div>
   <div class="progress"><i style="width:${pct}%"></i></div>
@@ -433,7 +633,11 @@ function dietView(){
   <label class="run" for="dietPhoto" style="display:block;text-align:center;margin:8px 0">📷 拍照 AI 识别热量/蛋白质</label>
   <input id="dietPhoto" type="file" accept="image/*" hidden>
   <div class="help" id="dietHint">识别用智谱 GLM-4.6V-Flash（免费档），Key 只存本机。结果为估计，确认后再记入。</div>
-  <input class="field" id="zhipuKey" type="password" placeholder="智谱 API Key（填一次，本机保存）" value="${esc(store.get('zhipu_key',''))}">
+  <div class="keyrow"><input class="field" id="zhipuKey" type="password" autocomplete="off"
+    placeholder="${savedKey?'已保存，输入新 Key 可更换':'智谱 API Key（填一次，本机保存）'}">
+   <button class="run" id="saveKey">保存 Key</button>
+   ${savedKey?'<button class="link" id="clearKey">清除</button>':''}</div>
+  <div class="help" id="keyStatus">${savedKey?'✓ Key 已保存到本机（尾号 ····'+esc(savedKey.slice(-4))+'），刷新后仍在。':'尚未保存 Key：填入后点「保存 Key」。'}</div>
   <button class="primary" id="addDiet">记入这一餐</button></div>
   ${items.length?`<div class="card history"><h2>今日记录</h2>${items.map((x,i)=>`<div class="setrow"><span><b>${esc(x.name)}</b><br><small>${x.kcal} kcal · 蛋白质 ${x.protein}g</small></span><button class="link" data-deldiet="${i}" style="margin-left:auto">删除</button></div>`).join('')}</div>`:''}`
 }
@@ -441,7 +645,12 @@ function bindDiet(){
  let sync=()=>{dietForm={name:$('#dietName').value,kcal:$('#dietKcal').value,protein:$('#dietProtein').value}}
  all('#dietName,#dietKcal,#dietProtein').forEach(el=>el.oninput=sync)
  $('#proteinGoal').onchange=e=>{let g=+e.target.value;if(g>0){store.set('protein_goal',g);render()}}
- $('#zhipuKey').onchange=e=>store.set('zhipu_key',e.target.value.trim())
+ $('#saveKey').onclick=()=>{
+  let v=$('#zhipuKey').value.trim()
+  if(!v)return toast('先把 Key 填进输入框')
+  store.set('zhipu_key',v);render();toast('Key 已保存到本机')
+ }
+ if($('#clearKey'))$('#clearKey').onclick=()=>{store.del('zhipu_key');render();toast('Key 已清除')}
  $('#addDiet').onclick=()=>{
   sync();let name=dietForm.name.trim(),kcal=+dietForm.kcal,protein=+dietForm.protein
   if(!name||!(kcal>=0)||!(protein>=0))return toast('请填食物名称、热量和蛋白质')
@@ -453,9 +662,10 @@ function bindDiet(){
  })
  $('#dietPhoto').onchange=async e=>{
   let f=e.target.files[0];if(!f)return
-  let key=store.get('zhipu_key','')||$('#zhipuKey').value.trim()
-  if(!key)return toast('先填智谱 API Key，或手动录入')
-  store.set('zhipu_key',key);$('#dietHint').textContent='识别中…'
+  let typed=$('#zhipuKey').value.trim(),key=typed||store.get('zhipu_key','')
+  if(!key)return toast('先填智谱 API Key 并点「保存 Key」，或手动录入')
+  if(typed)store.set('zhipu_key',typed)
+  $('#dietHint').textContent='识别中…'
   try{
    let url=URL.createObjectURL(f),img=new Image();img.src=url;await img.decode()
    let c=document.createElement('canvas'),scale=Math.min(1,1024/Math.max(img.width,img.height))
@@ -480,39 +690,19 @@ function bindDiet(){
   e.target.value=''
  }
 }
-function studyView(){
- let items=db.days[day]?.study||[]
- let recent=[]
- for(let d of Object.keys(db.days).sort().reverse())for(let x of [...(db.days[d].study||[])].reverse())recent.push({...x,day:d})
- return `<div class="card"><div class="row"><h2>学习记录</h2><small>计时在每日打卡页</small></div>
-  ${Object.entries(STUDY_CATS).map(([g,cats])=>`<div style="margin-top:10px"><b>${g}</b><br>${cats.map(c=>`<span class="chip ${studyCat===c?'on':''}" data-cat="${c}">${c}</span>`).join('')}</div>`).join('')}
-  <div style="margin-top:10px">${['知识点','错题','待复习'].map(k=>`<span class="chip ${studyKind===k?'on':''}" data-kind="${k}">${k}</span>`).join('')}</div>
-  <textarea class="field" id="studyText" maxlength="500" placeholder="记一笔：${studyCat} · ${studyKind}">${esc(studyText)}</textarea>
-  <button class="primary" id="addStudy">记入${studyKind}</button></div>
-  ${recent.length?`<div class="card history"><h2>最近记录</h2>${recent.slice(0,20).map(x=>`<div class="setrow"><span><b>${esc(x.cat)}</b> <small>${esc(x.kind)} · ${x.day.slice(5)}</small><br><small>${esc(x.text)}</small></span></div>`).join('')}</div>`:''}`
-}
-function bindStudy(){
- all('[data-cat]').forEach(el=>el.onclick=()=>{studyCat=el.dataset.cat;studyText=$('#studyText').value;render()})
- all('[data-kind]').forEach(el=>el.onclick=()=>{studyKind=el.dataset.kind;studyText=$('#studyText').value;render()})
- $('#addStudy').onclick=()=>{
-  let text=$('#studyText').value.trim();if(!text)return toast('先写点内容')
-  let items=[...(db.days[day]?.study||[]),{cat:studyCat,kind:studyKind,text}]
-  studyText='';saveSection('study',items,'已记入')
- }
-}
 function renderSection(){
+ if(section==='study'){section='home';render();return}
  all('#sections button').forEach(b=>b.classList.toggle('active',b.dataset.sec===section))
- $('h1').textContent={sport:'运动',diet:'饮食',study:'学习'}[section]
+ $('h1').textContent={sport:'运动',diet:'饮食'}[section]
  $('#period').innerHTML=day.slice(0,4)+'年'+Number(day.slice(5,7))+'月'+Number(day.slice(-2))+'日'+`<input id="picker" type="date" aria-label="选择日期" value="${day}" min="1900-01-01" max="${db.today}">`
  $('#picker').onclick=e=>e.target.showPicker?.()
- $('#picker').onchange=e=>{let d=e.target.value;if(d>='1900-01-01'&&d<=db.today){day=d;exState=null;render()}}
- $('#prev').onclick=()=>{day=shift(day,-1);exState=null;render()}
- $('#next').onclick=()=>{if(day<db.today){day=shift(day,1);exState=null;render()}}
+ $('#picker').onchange=e=>{let d=e.target.value;if(d>='1900-01-01'&&d<=db.today){day=d;exState=null;exSel=null;render()}}
+ $('#prev').onclick=()=>{day=shift(day,-1);exState=null;exSel=null;render()}
+ $('#next').onclick=()=>{if(day<db.today){day=shift(day,1);exState=null;exSel=null;render()}}
  $('#next').disabled=day>=db.today
- $('#view').innerHTML=section==='sport'?sportView():section==='diet'?dietView():studyView()
- if(section==='sport')bindSport();else if(section==='diet')bindDiet();else bindStudy()
+ $('#view').innerHTML=section==='sport'?sportView():dietView()
+ if(section==='sport')bindSport();else bindDiet()
 }
-
 function render(){
  if(section!=='home'&&db){dirty=false;renderSection();ticker();return}
  all('#sections button').forEach(b=>b.classList.toggle('active',b.dataset.sec==='home'))
