@@ -25,7 +25,7 @@ public class Main extends Activity {
         view.getSettings().setJavaScriptEnabled(true);
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
-        view.getSettings().setBlockNetworkLoads(true);
+        view.getSettings().setBlockNetworkLoads(false) // 饮食拍照 AI 识别需联网调国内模型 API;
         view.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams args){
                 if(picker!=null) picker.onReceiveValue(null);

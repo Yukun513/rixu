@@ -105,6 +105,36 @@ def apply(db, p, now):
                 db.execute('INSERT INTO pictures VALUES(?,?)',(item['photo'],jpg))
         if not text.strip() and not item.get('photo'):
             items.remove(item)
+    elif 'section' in p:
+        # 运动/饮食/学习三板块：整表替换当天该板块记录
+        if set(p) != {'day','section','items'} or p['section'] not in ('strength','diet','study'):
+            raise ValueError
+        items = p['items']
+        if not isinstance(items, list) or len(items) > 50:
+            raise ValueError
+        for it in items:
+            if not isinstance(it, dict):
+                raise ValueError
+            if p['section'] == 'strength':
+                if (set(it) != {'name','w','sets'} or not isinstance(it['name'], str)
+                        or not 1 <= len(it['name']) <= 30
+                        or type(it['w']) not in (int, float) or not 0 <= it['w'] <= 500
+                        or not isinstance(it['sets'], list) or not 1 <= len(it['sets']) <= 20
+                        or any(type(r) is not int or not 1 <= r <= 200 for r in it['sets'])):
+                    raise ValueError
+            elif p['section'] == 'diet':
+                if (set(it) != {'name','kcal','protein'} or not isinstance(it['name'], str)
+                        or not 1 <= len(it['name']) <= 50
+                        or type(it['kcal']) is not int or not 0 <= it['kcal'] <= 10000
+                        or type(it['protein']) is not int or not 0 <= it['protein'] <= 1000):
+                    raise ValueError
+            else:
+                if (set(it) != {'cat','kind','text'}
+                        or it['cat'] not in ('六级听力','六级作文','长难句','雅思词汇','统计学','计量经济学','金融工具','SQL/Python','AI Agent')
+                        or it['kind'] not in ('知识点','错题','待复习')
+                        or not isinstance(it['text'], str) or not 1 <= len(it['text']) <= 500):
+                    raise ValueError
+        entry[p['section']] = items
     else:
         if (set(p) != {'day','minutes','note'} or not isinstance(p['note'],str)
                 or len(p['note'])>500 or not isinstance(p['minutes'],dict)

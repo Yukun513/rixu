@@ -39,3 +39,34 @@ class DiaryTest(unittest.TestCase):
 if __name__=='__main__':
     unittest.main()
 
+
+class SectionTest(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        app.DB=Path(self.tmp.name)/'test.db'
+        app.setup()
+        self.now=datetime(2026,12,14,19,0)
+
+    def test_strength_diet_study(self):
+        r=app.data({'day':'2026-12-14','section':'strength',
+                    'items':[{'name':'高位下拉','w':66,'sets':[12,12,10]}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['strength'][0]['w'],66)
+        r=app.data({'day':'2026-12-14','section':'diet',
+                    'items':[{'name':'鸡腿饭','kcal':720,'protein':44}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['diet'][0]['protein'],44)
+        # 板块写入不覆盖已有字段
+        self.assertEqual(r['days']['2026-12-14']['strength'][0]['name'],'高位下拉')
+        r=app.data({'day':'2026-12-14','section':'study',
+                    'items':[{'cat':'计量经济学','kind':'错题','text':'异方差检验'}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['study'][0]['kind'],'错题')
+
+    def test_section_validation(self):
+        for bad in [
+            {'day':'2026-12-14','section':'x','items':[]},
+            {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':-1,'protein':1}]},
+            {'day':'2026-12-14','section':'strength','items':[{'name':'推举','w':50,'sets':[]}]},
+            {'day':'2026-12-14','section':'study','items':[{'cat':'语文','kind':'错题','text':'x'}]},
+            {'day':'2026-12-15','section':'diet','items':[]},
+        ]:
+            self.assertRaises(ValueError,app.data,bad,self.now)
