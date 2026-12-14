@@ -10,40 +10,62 @@ from contextlib import closing
 
 ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get('RIXU_DB', ROOT / 'rixu.db'))
-DEFAULT = ['早睡', '早起', '运动', '专注', '阅读', '健康饮食']
+from datetime import datetime, timedelta
+
+WINDOWS = {'sleep': (1080, 360), 'wake': (240, 1080),
+           'breakfast': (240, 630), 'lunch': (630, 930), 'dinner': (930, 1440)}
 
 
 def setup():
     with closing(sqlite3.connect(DB)) as db, db:
         db.execute('CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, scores TEXT, note TEXT)')
-        db.execute('CREATE TABLE IF NOT EXISTS settings(id INTEGER PRIMARY KEY, names TEXT)')
-        db.execute('INSERT OR IGNORE INTO settings VALUES(1,?)', (json.dumps(DEFAULT),))
+        db.execute('CREATE TABLE IF NOT EXISTS journal(day TEXT PRIMARY KEY, body TEXT)')
 
 
-def data(payload=None):
-    with closing(sqlite3.connect(DB)) as db, db:
-        today = date.today().isoformat()
-        if payload is not None:
-            if not isinstance(payload, dict):
-                raise ValueError
-            if 'names' in payload:
-                names = payload['names']
-                if (not isinstance(names, list) or not 3 <= len(names) <= 8
-                        or not all(isinstance(n, str) and n == n.strip() and 1 <= len(n) <= 6 for n in names)
-                        or len(set(names)) != len(names)):
-                    raise ValueError
-                db.execute('UPDATE settings SET names=? WHERE id=1', (json.dumps(names),))
-            else:
-                day, scores, note = (payload[k] for k in ('day','scores','note'))
-                if (date.fromisoformat(day).isoformat() != day or not '1900-01-01' <= day <= today
-                        or not isinstance(note, str) or len(note) > 500
-                        or not isinstance(scores, dict) or not 3 <= len(scores) <= 8
-                        or not all(1 <= len(k.strip()) <= 6 and type(v) is int and 0 <= v <= 10
-                                   for k,v in scores.items())):
-                    raise ValueError
-                db.execute('INSERT OR REPLACE INTO days VALUES(?,?,?)', (day,json.dumps(scores),note))
-        return dict(today=today, names=json.loads(db.execute('SELECT names FROM settings').fetchone()[0]),
-                    days={d:dict(scores=json.loads(s),note=n) for d,s,n in db.execute('SELECT * FROM days ORDER BY day')})
+def apply(db, p, now):
+    if not isinstance(p, dict):
+        raise ValueError
+    today = now.date().isoformat()
+    minute = now.hour * 60 + now.minute
+    key = p.get('stamp')
+    if key is not None:
+        if not isinstance(key, str) or set(p) != {'stamp'}:
+            raise ValueError
+        start, end = WINDOWS[key]
+        if not (start <= minute < end if start < end else minute >= start or minute < end):
+            raise ValueError
+        day = (now.date() - timedelta(days=int(key == 'sleep' and minute < 360))).isoformat()
+    else:
+        day = p['day']
+        if (date.fromisoformat(day).isoformat() != day or not '1900-01-01' <= day <= today
+                or set(p) != {'day', 'minutes', 'note'} or not isinstance(p['note'], str)
+                or len(p['note']) > 500 or not isinstance(p['minutes'], dict)
+                or not set(p['minutes']) <= {'sport', 'read', 'play'}
+                or any(type(m) is not int or not 0 <= m <= 1440 for m in p['minutes'].values())):
+            raise ValueError
+    if db.execute('SELECT 1 FROM days WHERE day=?', (day,)).fetchone():
+        raise ValueError
+    row = db.execute('SELECT body FROM journal WHERE day=?', (day,)).fetchone()
+    entry = json.loads(row[0]) if row else dict(events={}, minutes={}, note='')
+    if key:
+        if key in entry['events']:
+            raise ValueError
+        entry['events'][key] = dict(t=minute, ms=int(now.timestamp()*1000), state='desktop')
+    else:
+        entry.update(minutes=p['minutes'], note=p['note'])
+    db.execute('INSERT OR REPLACE INTO journal VALUES(?,?)', (day, json.dumps(entry)))
+    return day
+
+
+def data(payload=None, now=None):
+    with closing(sqlite3.connect(DB, timeout=10)) as db, db:
+        db.execute('BEGIN IMMEDIATE' if payload is not None else 'BEGIN')
+        now = now or datetime.now()
+        saved = apply(db, payload, now) if payload is not None else None
+        days = {d:dict(scores=json.loads(s), note=n, legacy=True)
+                for d,s,n in db.execute('SELECT * FROM days')}
+        days.update({d:json.loads(b) for d,b in db.execute('SELECT * FROM journal')})
+        return dict(today=now.date().isoformat(), days=days, saved=saved)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -94,4 +116,5 @@ if __name__ == '__main__':
             server.serve_forever()
         except KeyboardInterrupt:
             pass
+
 
