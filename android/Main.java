@@ -29,7 +29,7 @@ public class Main extends Activity {
         view.getSettings().setDomStorageEnabled(true); // 存智谱 Key/蛋白质目标，否则 localStorage 静默失效
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
-        view.getSettings().setBlockNetworkLoads(false) // 饮食拍照 AI 识别需联网调国内模型 API;
+        view.getSettings().setBlockNetworkLoads(false); // 饮食拍照 AI 识别需联网调国内模型 API
         view.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams args){
                 if(picker!=null) picker.onReceiveValue(null);
