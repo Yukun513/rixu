@@ -16,8 +16,19 @@ WINDOWS = {'sleep': (1200, 360), 'wake': (360, 721),
            'breakfast': (0, 1440), 'lunch': (0, 1440), 'dinner': (0, 1440)}
 
 
+def journal_day(now):
+    return (now.date() - timedelta(days=int(now.hour < 6))).isoformat()
+
+
+def current_cutoff(now):
+    end = now.replace(hour=6, minute=0, second=0, microsecond=0)
+    return int((end + timedelta(days=int(now >= end))).timestamp() * 1000)
+
+
 def setup():
     with closing(sqlite3.connect(DB)) as db, db:
+        db.execute('CREATE TABLE IF NOT EXISTS sport_order(id INTEGER PRIMARY KEY, body TEXT)')
+        db.execute('CREATE TABLE IF NOT EXISTS ai_settings(id INTEGER PRIMARY KEY, provider TEXT NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS secrets(id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)')
         db.execute('CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)')
         db.execute('CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, scores TEXT, note TEXT)')
@@ -28,7 +39,7 @@ def setup():
 def apply(db, p, now):
     if not isinstance(p, dict):
         raise ValueError
-    today = now.date().isoformat()
+    today = journal_day(now)
     minute = now.hour * 60 + now.minute
     key = p.get('stamp')
     action = p.get('timer')
@@ -36,7 +47,7 @@ def apply(db, p, now):
     if action is not None:
         if set(p) != {'timer','key','day'} or action not in ('start','stop') or p['key'] not in ('read','sport','play'):
             raise ValueError
-        day = (now.date()-timedelta(days=int(minute<359))).isoformat()
+        day = today
         if p['day'] != day:
             raise ValueError
     elif key is not None:
@@ -45,7 +56,7 @@ def apply(db, p, now):
         start, end = WINDOWS[key]
         if not (start <= minute < end if start < end else minute >= start or minute < end):
             raise ValueError
-        day = (now.date() - timedelta(days=int(key == 'sleep' and minute < 360))).isoformat()
+        day = today
     else:
         day = p['day']
         if date.fromisoformat(day).isoformat() != day or not '1900-01-01' <= day <= today:
@@ -57,8 +68,7 @@ def apply(db, p, now):
     timers = entry.get('timers', {})
     if action:
         k = p['key']
-        cutoff = now.replace(hour=5,minute=59,second=0,microsecond=0)+timedelta(days=int(minute>=359))
-        t = entry.setdefault('timers',{}).setdefault(k,dict(end=int(cutoff.timestamp()*1000),spans=[]))
+        t = entry.setdefault('timers',{}).setdefault(k,dict(end=current_cutoff(now),spans=[]))
         spans=t['spans']
         running=bool(spans and spans[-1][1] is None)
         if ms>=t['end'] or running != (action=='stop'):
@@ -122,6 +132,40 @@ def apply(db, p, now):
                 db.execute('INSERT INTO pictures VALUES(?,?)',(item['photo'],jpg))
         if not text.strip() and not item.get('photo'):
             items.remove(item)
+    elif 'section' in p:
+        # 运动明细：整表替换当天该板块记录
+        if set(p) != {'day','section','items'} or p['section'] not in ('strength','cardio'):
+            raise ValueError
+        items = p['items']
+        if not isinstance(items, list) or len(items) > 50:
+            raise ValueError
+        for it in items:
+            if not isinstance(it, dict):
+                raise ValueError
+            if p['section'] == 'strength':
+                metric = it.get('metric', 'weight_reps')  # 旧存档无 metric 按 weight_reps
+                if (not {'name','w','sets'} <= set(it) <= {'name','w','sets','metric'}
+                        or metric not in ('weight_reps','reps','time')
+                        or not isinstance(it['name'], str)
+                        or not 1 <= len(it['name']) <= 30
+                        or type(it['w']) not in (int, float) or not 0 <= it['w'] <= 500
+                        or (metric != 'weight_reps' and it['w'] != 0)
+                        or not isinstance(it['sets'], list) or not 1 <= len(it['sets']) <= 12
+                        or any(type(r) is not int or not 1 <= r <= (3600 if metric == 'time' else 200)
+                               for r in it['sets'])):
+                    raise ValueError
+            elif p['section'] == 'cardio':
+                # 羽毛球可带 kcal/avgHr/note（后期华为运动健康自动带入同字段），其余项目只有时长
+                if (not {'name','minutes'} <= set(it) <= {'name','minutes','kcal','avgHr','note'}
+                        or not isinstance(it['name'], str)
+                        or not 1 <= len(it['name']) <= 20
+                        or type(it['minutes']) is not int or not 1 <= it['minutes'] <= 1440
+                        or (it['name'] != '羽毛球' and set(it) != {'name','minutes'})
+                        or ('kcal' in it and (type(it['kcal']) is not int or not 0 <= it['kcal'] <= 10000))
+                        or ('avgHr' in it and (type(it['avgHr']) is not int or not 0 <= it['avgHr'] <= 250))
+                        or ('note' in it and (not isinstance(it['note'], str) or len(it['note']) > 100))):
+                    raise ValueError
+        entry[p['section']] = items
     else:
         if (set(p) != {'day','minutes','note'} or not isinstance(p['note'],str)
                 or len(p['note'])>500 or not isinstance(p['minutes'],dict)
@@ -138,7 +182,7 @@ def apply(db, p, now):
 def plan(db, p, now):
     day = p['day']
     if (not isinstance(day, str) or date.fromisoformat(day).isoformat()!=day
-            or not '1900-01-01' <= day <= now.date().isoformat()):
+            or not '1900-01-01' <= day <= journal_day(now)):
         raise ValueError
     action = p['task']
     if action in ('add', 'edit'):
@@ -168,6 +212,19 @@ def data(payload=None, now=None):
     with closing(sqlite3.connect(DB, timeout=10)) as db, db:
         db.execute('BEGIN IMMEDIATE' if payload is not None else 'BEGIN')
         now = now or datetime.now()
+        # Only extend 2.4 timers on the active journal day. Preserve past scores.
+        today = journal_day(now)
+        old = db.execute('SELECT body FROM journal WHERE day=?',(today,)).fetchone()
+        if old:
+            record = json.loads(old[0])
+            end = current_cutoff(now)
+            changed = False
+            for timer in record.get('timers',{}).values():
+                if timer['end'] == end - 60000:
+                    timer['end'] = end
+                    changed = True
+            if changed:
+                db.execute('UPDATE journal SET body=? WHERE day=?',(json.dumps(record),today))
         saved = None
         if payload is not None:
             saved = plan(db,payload,now) if isinstance(payload,dict) and 'task' in payload else apply(db,payload,now)
@@ -177,7 +234,9 @@ def data(payload=None, now=None):
         days = {d:dict(scores=json.loads(s), note=n, legacy=True)
                 for d,s,n in db.execute('SELECT * FROM days')}
         days.update({d:json.loads(b) for d,b in db.execute('SELECT * FROM journal')})
-        return dict(today=now.date().isoformat(), days=days, saved=saved, plans=plans)
+        order = db.execute('SELECT body FROM sport_order WHERE id=1').fetchone()
+        return dict(today=journal_day(now), days=days, saved=saved, plans=plans,
+                    order=json.loads(order[0]) if order else [])
 
 
 def protect(value, decrypt=False):
@@ -198,32 +257,48 @@ def protect(value, decrypt=False):
         c.windll.kernel32.LocalFree(c.c_void_p(dst.ptr))
 
 
-def vault(action, key=''):
+# Slot 1 preserves keys written by the original DeepSeek-only app.
+PROVIDERS = {
+    'deepseek': (1,'deepseek-flash','api.deepseek.com','/chat/completions'),
+    'zhipu': (2,'glm-4.6v-flash','open.bigmodel.cn','/api/paas/v4/chat/completions'),
+    'google': (3,'gemini-3.1-flash-lite','generativelanguage.googleapis.com','/v1beta/openai/chat/completions'),
+    'openai': (4,'gpt-5.4-mini','api.openai.com','/v1/chat/completions'),
+}
+
+
+def vault(action, key='', provider='deepseek'):
+    slot = PROVIDERS[provider][0]
     with closing(sqlite3.connect(DB)) as db, db:
         if action == 'save':
             if not re.fullmatch(r'[A-Za-z0-9._-]{8,256}',key):
                 raise ValueError
-            db.execute('INSERT OR REPLACE INTO secrets VALUES(1,?)',(protect(key.encode()),))
+            db.execute('INSERT OR REPLACE INTO secrets VALUES(?,?)',(slot,protect(key.encode())))
         elif action == 'clear':
-            db.execute('DELETE FROM secrets')
-        elif action not in ('status','load'):
+            db.execute('DELETE FROM secrets WHERE id=?',(slot,))
+        elif action not in ('status','load','select'):
             raise ValueError
-        row = db.execute('SELECT cipher FROM secrets WHERE id=1').fetchone()
+        row = db.execute('SELECT cipher FROM secrets WHERE id=?',(slot,)).fetchone()
         if action == 'load':
             return protect(row[0],True).decode('ascii') if row else ''
-        return dict(saved=bool(row),supported=os.name=='nt')
+        if action in ('save','select'):
+            if not row:
+                raise ValueError
+            db.execute('INSERT OR REPLACE INTO ai_settings VALUES(1,?)',(provider,))
+        active = db.execute('SELECT provider FROM ai_settings WHERE id=1').fetchone()
+        return dict(saved=bool(row),supported=os.name=='nt',active=active[0] if active else 'deepseek')
 
 
 
-def analyze(token, payload):
+def analyze(token, payload, provider='deepseek'):
+    _,model,host,path = PROVIDERS[provider]
     if not re.fullmatch(r'Bearer [A-Za-z0-9._-]{8,256}',token):
         return dict(status=401)
     request = json.loads(payload)
-    if not isinstance(request,dict) or request.get('model') != 'deepseek-flash':
+    if not isinstance(request,dict) or request.get('model') != model:
         raise ValueError
-    connection = http.client.HTTPSConnection('api.deepseek.com', timeout=45)
+    connection = http.client.HTTPSConnection(host, timeout=45)
     try:
-        connection.request('POST','/chat/completions',payload,
+        connection.request('POST',path,payload,
                            {'Authorization':token,'Content-Type':'application/json'})
         response = connection.getresponse()
         if response.status != 200:
@@ -252,6 +327,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') != self.server.addr:
             return self.send_error(403)
+        if self.path in ('/sport.js','/sport.css'):
+            mime = 'application/javascript' if self.path.endswith('.js') else 'text/css'
+            return self.reply((ROOT/self.path[1:]).read_bytes(), mime)
         if self.path == '/':
             return self.reply((ROOT/'index.html').read_bytes(), 'text/html')
         if re.fullmatch(r'/photo/[a-f0-9]{32}',self.path):
@@ -265,24 +343,34 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if (self.path not in ('/data','/analyze','/key') or self.headers.get('Host') != self.server.addr or self.headers.get('Origin') != 'http://' + self.server.addr
+        if (self.path not in ('/data','/analyze','/key','/order') or self.headers.get('Host') != self.server.addr or self.headers.get('Origin') != 'http://' + self.server.addr
                 or self.headers.get('Content-Type') != 'application/json'):
             return self.send_error(403)
         try:
             size = int(self.headers['Content-Length'])
+            if self.path == '/order' and 0 < size <= 8192:
+                order = json.loads(self.rfile.read(size))
+                if not isinstance(order,list) or len(order)>50 or any(not isinstance(x,str) or len(x)>30 for x in order):
+                    raise ValueError
+                with closing(sqlite3.connect(DB)) as db, db:
+                    db.execute('INSERT OR REPLACE INTO sport_order VALUES(1,?)',(json.dumps(order),))
+                return self.reply(dict(ok=True))
             if self.path == '/key' and 0 < size <= 1024:
                 p = json.loads(self.rfile.read(size))
-                if p['action'] not in ('save','status','clear'):
+                if p['action'] not in ('save','status','clear','select'):
                     raise ValueError
-                return self.reply(vault(p['action'],p.get('key','')))
+                return self.reply(vault(p['action'],p.get('key',''),p.get('provider','deepseek')))
             if self.path == '/analyze' and 0 < size <= 8000000:
+                provider = self.headers.get('X-Rixu-Provider','deepseek')
+                if provider not in PROVIDERS:
+                    raise ValueError
                 token = self.headers.get('Authorization')
                 if not token:
                     try:
-                        token = 'Bearer '+vault('load')
+                        token = 'Bearer '+vault('load',provider=provider)
                     except (OSError,ValueError):
                         return self.reply(dict(status=401))
-                return self.reply(analyze(token,self.rfile.read(size)))
+                return self.reply(analyze(token,self.rfile.read(size),provider))
             if self.path != '/data' or not 0 < size <= 2500000:
                 raise ValueError
             self.reply(data(json.loads(self.rfile.read(size))))

@@ -67,8 +67,21 @@ public class Main extends Activity {
             prefs.edit().putBoolean("reviewPrompted",true).apply();
             return !access();
         }
-        private javax.crypto.SecretKey secret(boolean create) throws Exception {
-            String alias="rixu.deepseek";
+        private String endpoint(String provider,String model){
+            switch(provider){
+                case "deepseek": if(model.equals("deepseek-flash"))return "https://api.deepseek.com/chat/completions";break;
+                case "zhipu": if(model.equals("glm-4.6v-flash"))return "https://open.bigmodel.cn/api/paas/v4/chat/completions";break;
+                case "google": if(model.equals("gemini-3.1-flash-lite"))return "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";break;
+                case "openai": if(model.equals("gpt-5.4-mini"))return "https://api.openai.com/v1/chat/completions";break;
+            }
+            throw new IllegalArgumentException();
+        }
+        private String slot(String provider){
+            if(!provider.matches("deepseek|zhipu|google|openai"))throw new IllegalArgumentException();
+            return provider.equals("deepseek")?"mealCipher":provider+"Cipher";
+        }
+        private javax.crypto.SecretKey secret(boolean create,String provider) throws Exception {
+            String alias="rixu."+provider;
             java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
             ks.load(null);
             if(!create || ks.containsAlias(alias))
@@ -80,40 +93,47 @@ public class Main extends Activity {
                 .setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build());
             return g.generateKey();
         }
-        @JavascriptInterface public boolean hasKey(){return prefs.contains("mealCipher");}
-        @JavascriptInterface public boolean setKey(String value){
-            if(value.isEmpty())return prefs.edit().remove("mealCipher").commit();
+        @JavascriptInterface public String activeProvider(){return prefs.getString("aiService","deepseek");}
+        @JavascriptInterface public boolean hasProvider(String provider){
+            try{return prefs.contains(slot(provider));}catch(Exception e){return false;}
+        }
+        @JavascriptInterface public boolean updateProvider(String provider,String action,String value){
+            String field;
+            try{field=slot(provider);}catch(Exception e){return false;}
+            if("clear".equals(action))return prefs.edit().remove(field).commit();
+            if("select".equals(action))return hasProvider(provider)&&prefs.edit().putString("aiService",provider).commit();
+            if(!"save".equals(action))return false;
             if(!value.matches("[A-Za-z0-9._-]{8,256}"))return false;
             try{
                 javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true));
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true,provider));
                 String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+
                     Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
-                return prefs.edit().putString("mealCipher",payload).commit();
+                return prefs.edit().putString(field,payload).putString("aiService",provider).commit();
             }catch(Exception e){return false;}
         }
-        private String savedKey() throws Exception {
-            String[] parts=prefs.getString("mealCipher","").split("[.]");
+        private String savedKey(String provider) throws Exception {
+            String[] parts=prefs.getString(slot(provider),"").split("[.]");
             javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false),
+            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false,provider),
                 new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
             return new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
         }
 
-        @JavascriptInterface public void analyze(String key,String body,int requestId){
+        @JavascriptInterface public void analyze(String provider,String key,String body,int requestId){
             new Thread(()->{
                 javax.net.ssl.HttpsURLConnection c=null;
                 int status=0;
                 String encoded="";
                 try {
                     byte[] data=body.getBytes("UTF-8");
+                    if(data.length>8000000)throw new IOException();
+                    String url=endpoint(provider,new org.json.JSONObject(body).getString("model"));
                     String token;
-                    try {token=key.isEmpty()?savedKey():key;}
+                    try {token=key.isEmpty()?savedKey(provider):key;}
                     catch(Exception unavailable){status=401;throw unavailable;}
-                    if(!token.matches("[A-Za-z0-9._-]{8,256}") || data.length>8000000 ||
-                        !"deepseek-flash".equals(new org.json.JSONObject(body).getString("model")))
-                        throw new IOException();
-                    c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.deepseek.com/chat/completions").openConnection();
+                    if(!token.matches("[A-Za-z0-9._-]{8,256}"))throw new IOException();
+                    c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
                     c.setInstanceFollowRedirects(false);
                     c.setConnectTimeout(15000);
                     c.setReadTimeout(45000);
@@ -144,6 +164,8 @@ public class Main extends Activity {
                 view.post(()->view.evaluateJavascript(js,null));
             }).start();
         }
+        @JavascriptInterface public String order(){return prefs.getString("sport_order","[]");}
+        @JavascriptInterface public boolean saveOrder(String s){return prefs.edit().putString("sport_order",s).commit();}
         @JavascriptInterface public String plans() {return prefs.getString("plans","{}");}
         @JavascriptInterface public boolean savePlans(String s) {return prefs.edit().putString("plans",s).commit();}
         @JavascriptInterface public String taskId() {return java.util.UUID.randomUUID().toString().replace("-","");}

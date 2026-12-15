@@ -35,7 +35,10 @@ class DiaryTest(unittest.TestCase):
         self.assertEqual(result['saved'],'2025-12-31')
         self.assertRaises(ValueError,app.data,{'stamp':'sleep'},now)
         self.assertRaises(ValueError,app.data,{'stamp':'wake'},now)
-        self.assertEqual(app.data({'stamp':'breakfast'},now)['saved'],'2026-01-01')
+        self.assertEqual(app.data({'stamp':'breakfast'},now)['saved'],'2025-12-31')
+        self.assertEqual(app.data(now=now)['today'],'2025-12-31')
+        self.assertEqual(app.data(now=now.replace(hour=6))['today'],'2026-01-01')
+        self.assertEqual(app.data({'stamp':'sleep'},now.replace(hour=20))['saved'],'2026-01-01')
 
     def test_boundaries(self):
         for key,allowed,blocked in [
@@ -50,7 +53,7 @@ class DiaryTest(unittest.TestCase):
                     self.assertRaises(ValueError,app.data,dict(stamp=key),now)
                     continue
                 d=app.data(dict(stamp=key),now)['saved']
-                self.assertEqual(d,(now.date()-app.timedelta(days=int(key=='sleep' and t<360))).isoformat())
+                self.assertEqual(d,(now.date()-app.timedelta(days=int(t<360))).isoformat())
                 self.assertRaises(ValueError,app.data,dict(stamp=key),now)
 
     @unittest.skipUnless(sys.platform=='win32','Windows DPAPI')
