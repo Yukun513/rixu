@@ -135,9 +135,15 @@ def apply(db, p, now):
                         or type(it['protein']) is not int or not 0 <= it['protein'] <= 1000):
                     raise ValueError
             elif p['section'] == 'cardio':
-                if (set(it) != {'name','minutes'} or not isinstance(it['name'], str)
+                # 羽毛球可带 kcal/avgHr/note（后期华为运动健康自动带入同字段），其余项目只有时长
+                if (not {'name','minutes'} <= set(it) <= {'name','minutes','kcal','avgHr','note'}
+                        or not isinstance(it['name'], str)
                         or not 1 <= len(it['name']) <= 20
-                        or type(it['minutes']) is not int or not 1 <= it['minutes'] <= 1440):
+                        or type(it['minutes']) is not int or not 1 <= it['minutes'] <= 1440
+                        or (it['name'] != '羽毛球' and set(it) != {'name','minutes'})
+                        or ('kcal' in it and (type(it['kcal']) is not int or not 0 <= it['kcal'] <= 10000))
+                        or ('avgHr' in it and (type(it['avgHr']) is not int or not 0 <= it['avgHr'] <= 250))
+                        or ('note' in it and (not isinstance(it['note'], str) or len(it['note']) > 100))):
                     raise ValueError
             else:
                 if (set(it) != {'cat','kind','text'}

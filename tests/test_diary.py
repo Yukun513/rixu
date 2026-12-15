@@ -65,8 +65,20 @@ class SectionTest(unittest.TestCase):
         r=app.data({'day':'2026-12-14','section':'cardio',
             'items':[{'name':'羽毛球','minutes':90},{'name':'跑步','minutes':30}]},self.now)
         self.assertEqual(r['days']['2026-12-14']['cardio'][0]['minutes'],90)
+        r=app.data({'day':'2026-12-14','section':'cardio','items':[
+            {'name':'羽毛球','minutes':90,'kcal':650,'avgHr':142,'note':'步伐'},
+            {'name':'户外跑步','minutes':30}]},self.now)
+        bb=r['days']['2026-12-14']['cardio'][0]
+        self.assertEqual((bb['kcal'],bb['avgHr'],bb['note']),(650,142,'步伐'))
         for bad in [{'name':'羽毛球','minutes':0},{'name':'羽毛球','minutes':1441},
-                    {'name':'','minutes':30},{'name':'羽毛球','minutes':1.5}]:
+                    {'name':'','minutes':30},{'name':'羽毛球','minutes':1.5},
+                    {'name':'羽毛球','minutes':90,'kcal':10001},
+                    {'name':'羽毛球','minutes':90,'kcal':-1},
+                    {'name':'羽毛球','minutes':90,'avgHr':251},
+                    {'name':'羽毛球','minutes':90,'avgHr':142.5},
+                    {'name':'羽毛球','minutes':90,'note':'x'*101},
+                    {'name':'羽毛球','minutes':90,'extra':1},
+                    {'name':'户外跑步','minutes':30,'kcal':300}]:
             with self.assertRaises(Exception):
                 app.data({'day':'2026-12-14','section':'cardio','items':[bad]},self.now)
 
