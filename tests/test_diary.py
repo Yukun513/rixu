@@ -64,6 +64,22 @@ class DiaryTest(unittest.TestCase):
         self.assertFalse(app.vault('clear')['saved'])
         self.assertEqual(app.vault('load'),'')
 
+    def test_vault_slots(self):
+        orig=app.protect
+        app.protect=lambda v,decrypt=False: v[::-1]
+        try:
+            app.vault('save','deepseek-dummy-1')
+            app.vault('save','zhipu-dummy-222',slot='zhipu')
+            self.assertEqual(app.vault('load'),'deepseek-dummy-1')
+            self.assertEqual(app.vault('load',slot='zhipu'),'zhipu-dummy-222')
+            app.vault('clear',slot='zhipu')
+            self.assertEqual(app.vault('load',slot='zhipu'),'')
+            self.assertEqual(app.vault('load'),'deepseek-dummy-1')
+            with self.assertRaises(ValueError):
+                app.vault('status',slot='bogus')
+        finally:
+            app.protect=orig
+
     def test_immutable(self):
         now=datetime(2026,2,1,8)
         for k in ['wake','breakfast']:
@@ -126,6 +142,9 @@ class SectionTest(unittest.TestCase):
             {'day':'2026-12-14','section':'x','items':[]},
             {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':-1,'protein':1}]},
             {'day':'2026-12-14','section':'strength','items':[{'name':'推举','w':50,'sets':[]}]},
+            {'day':'2026-12-14','section':'strength','items':[{'name':'推举','w':50,'sets':[10]*13}]},
+            {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':10001,'protein':1}]},
+            {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':1,'protein':1001}]},
             {'day':'2026-12-14','section':'study','items':[{'cat':'语文','kind':'错题','text':'x'}]},
             {'day':'2026-12-15','section':'diet','items':[]},
         ]:

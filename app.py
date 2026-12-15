@@ -141,7 +141,7 @@ def apply(db, p, now):
                         or not 1 <= len(it['name']) <= 30
                         or type(it['w']) not in (int, float) or not 0 <= it['w'] <= 500
                         or (metric != 'weight_reps' and it['w'] != 0)
-                        or not isinstance(it['sets'], list) or not 1 <= len(it['sets']) <= 20
+                        or not isinstance(it['sets'], list) or not 1 <= len(it['sets']) <= 12
                         or any(type(r) is not int or not 1 <= r <= (3600 if metric == 'time' else 200)
                                for r in it['sets'])):
                     raise ValueError
@@ -245,17 +245,20 @@ def protect(value, decrypt=False):
         c.windll.kernel32.LocalFree(c.c_void_p(dst.ptr))
 
 
-def vault(action, key=''):
+def vault(action, key='', slot='deepseek'):
+    sid = {'deepseek':1,'zhipu':2}.get(slot)
+    if sid is None:
+        raise ValueError
     with closing(sqlite3.connect(DB)) as db, db:
         if action == 'save':
             if not re.fullmatch(r'[A-Za-z0-9._-]{8,256}',key):
                 raise ValueError
-            db.execute('INSERT OR REPLACE INTO secrets VALUES(1,?)',(protect(key.encode()),))
+            db.execute('INSERT OR REPLACE INTO secrets VALUES(?,?)',(sid,protect(key.encode())))
         elif action == 'clear':
-            db.execute('DELETE FROM secrets')
+            db.execute('DELETE FROM secrets WHERE id=?',(sid,))
         elif action not in ('status','load'):
             raise ValueError
-        row = db.execute('SELECT cipher FROM secrets WHERE id=1').fetchone()
+        row = db.execute('SELECT cipher FROM secrets WHERE id=?',(sid,)).fetchone()
         if action == 'load':
             return protect(row[0],True).decode('ascii') if row else ''
         return dict(saved=bool(row),supported=os.name=='nt')
@@ -288,10 +291,10 @@ RECOGNIZE_PROMPT = '识别图中食物，估算总热量(kcal)和蛋白质(g)。
 
 def recognize(payload, opener=urllib.request.urlopen):
     """饮食拍照识别代理：浏览器直连智谱会被 CORS 拦，电脑端经本机服务转发。Key 只经本机内存，不落盘。"""
-    if not isinstance(payload, dict) or set(payload) != {'key', 'image'}:
+    if not isinstance(payload, dict) or set(payload) != {'image'}:
         raise ValueError
-    key, image = payload['key'], payload['image']
-    if not isinstance(key, str) or not 1 <= len(key) <= 200:
+    key, image = vault('load', slot='zhipu'), payload['image']
+    if not key:
         raise ValueError
     if not isinstance(image, str) or not image.startswith('data:image/jpeg;base64,') or len(image) > 2400000:
         raise ValueError
@@ -342,7 +345,7 @@ class Handler(BaseHTTPRequestHandler):
                 p = json.loads(self.rfile.read(size))
                 if p['action'] not in ('save','status','clear'):
                     raise ValueError
-                return self.reply(vault(p['action'],p.get('key','')))
+                return self.reply(vault(p['action'],p.get('key',''),p.get('slot','deepseek')))
             if self.path == '/analyze' and 0 < size <= 8000000:
                 token = self.headers.get('Authorization')
                 if not token:

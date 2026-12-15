@@ -26,7 +26,7 @@ public class Main extends Activity {
         frame.addView(view);
         setContentView(frame);
         view.getSettings().setJavaScriptEnabled(true);
-        view.getSettings().setDomStorageEnabled(true); // 启用以支持饮食页 localStorage（智谱 Key/蛋白质目标）；打卡记录与 DeepSeek 密钥另走原生 prefs/Keystore
+        view.getSettings().setDomStorageEnabled(true); // 启用以支持饮食页 localStorage（蛋白质目标）；智谱/DeepSeek 密钥走原生 prefs/Keystore 加密
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
         view.getSettings().setBlockNetworkLoads(false); // 饮食拍照 AI 识别需联网调国内模型 API
@@ -71,8 +71,8 @@ public class Main extends Activity {
             prefs.edit().putBoolean("reviewPrompted",true).apply();
             return !access();
         }
-        private javax.crypto.SecretKey secret(boolean create) throws Exception {
-            String alias="rixu.deepseek";
+        private javax.crypto.SecretKey secret(boolean create) throws Exception {return secret(create,"rixu.deepseek");}
+        private javax.crypto.SecretKey secret(boolean create,String alias) throws Exception {
             java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
             ks.load(null);
             if(!create || ks.containsAlias(alias))
@@ -85,21 +85,25 @@ public class Main extends Activity {
             return g.generateKey();
         }
         @JavascriptInterface public boolean hasKey(){return prefs.contains("mealCipher");}
-        @JavascriptInterface public boolean setKey(String value){
-            if(value.isEmpty())return prefs.edit().remove("mealCipher").commit();
+        @JavascriptInterface public boolean setKey(String value){return setCipher("mealCipher","rixu.deepseek",value);}
+        @JavascriptInterface public boolean hasZhipuKey(){return prefs.contains("zhipuCipher");}
+        @JavascriptInterface public boolean setZhipuKey(String value){return setCipher("zhipuCipher","rixu.zhipu",value);}
+        private boolean setCipher(String pref,String alias,String value){
+            if(value.isEmpty())return prefs.edit().remove(pref).commit();
             if(!value.matches("[A-Za-z0-9._-]{8,256}"))return false;
             try{
                 javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true));
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true,alias));
                 String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+
                     Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
-                return prefs.edit().putString("mealCipher",payload).commit();
+                return prefs.edit().putString(pref,payload).commit();
             }catch(Exception e){return false;}
         }
-        private String savedKey() throws Exception {
-            String[] parts=prefs.getString("mealCipher","").split("[.]");
+        private String savedKey() throws Exception {return savedCipher("mealCipher","rixu.deepseek");}
+        private String savedCipher(String pref,String alias) throws Exception {
+            String[] parts=prefs.getString(pref,"").split("[.]");
             javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false),
+            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false,alias),
                 new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
             return new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
         }
@@ -174,7 +178,7 @@ public class Main extends Activity {
             try{file(id).delete();}catch(Exception ignored){}
         }
 
-        @JavascriptInterface public void recognize(String key, String image, String cbId){
+        @JavascriptInterface public void recognize(String image, String cbId){
             // 饮食拍照识别：WebView 直连智谱会被 CORS 拦，改原生 HTTPS 转发，结果经回调回页面
             new Thread(() -> {
                 String out = "{}";
@@ -192,7 +196,7 @@ public class Main extends Activity {
                     c.setRequestMethod("POST");
                     c.setConnectTimeout(15000); c.setReadTimeout(60000);
                     c.setRequestProperty("Content-Type", "application/json");
-                    c.setRequestProperty("Authorization", "Bearer " + key);
+                    c.setRequestProperty("Authorization", "Bearer " + savedCipher("zhipuCipher","rixu.zhipu"));
                     c.setDoOutput(true);
                     try (OutputStream os = c.getOutputStream()) { os.write(body); }
                     InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();

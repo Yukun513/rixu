@@ -263,8 +263,14 @@ function phoneUpdate(row,p,d){
    let m=it.metric||'weight_reps' // 旧存档无 metric 按 weight_reps
    if(!['weight_reps','reps','time'].includes(m)||typeof it.name!=='string'||!it.name||it.name.length>30
     ||typeof it.w!=='number'||it.w<0||it.w>500||(m!=='weight_reps'&&it.w!==0)
-    ||!Array.isArray(it.sets)||it.sets.length<1||it.sets.length>20
+    ||!Array.isArray(it.sets)||it.sets.length<1||it.sets.length>12
     ||it.sets.some(r=>!Number.isInteger(r)||r<1||r>(m==='time'?3600:200)))throw Error()
+  }
+  if(p.section==='diet')for(let it of p.items){
+   if(Object.keys(it).sort().join()!=='kcal,name,protein'||typeof it.name!=='string'
+    ||it.name.length<1||it.name.length>50
+    ||!Number.isInteger(it.kcal)||it.kcal<0||it.kcal>10000
+    ||!Number.isInteger(it.protein)||it.protein<0||it.protein>1000)throw Error()
   }
   if(p.section==='cardio')for(let it of p.items){
    // 羽毛球可带 kcal/avgHr/note（后期华为运动健康自动带入同字段），其余项目只有时长
@@ -595,11 +601,11 @@ async function api(p){
  result.first=Object.keys(result.days).filter(k=>!result.days[k].legacy).sort()[0]
  return result
 }
-function safe(){return !writing&&(!dirty||confirm(mode===3?'待办还没有保存，确定放弃输入吗？':'还有未保存的时长或随笔，确定放弃修改吗？'))}
-window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=true}}
+function safe(){return !writing&&(!(dirty||exDirty)||confirm(exDirty?'还有未存档的训练组，确定放弃吗？':mode===3?'待办还没有保存，确定放弃输入吗？':'还有未保存的时长或随笔，确定放弃修改吗？'))}
+window.onbeforeunload=e=>{if(dirty||exDirty){e.preventDefault();e.returnValue=true}}
 function go(d,m=mode){if(!safe())return;mode=m;day=d>db.today?db.today:d;render()}
 all('nav button').forEach(b=>b.onclick=()=>{section='home';go(day,+b.dataset.tab)})
-all('#sections button').forEach(b=>b.onclick=()=>{if(!safe())return;section=b.dataset.sec;sportTab=null;exState=null;if(section==='home')mode=0;render()})
+all('#sections button').forEach(b=>b.onclick=()=>{if(!safe())return;section=b.dataset.sec;sportTab=null;exState=null;exDirty=false;if(section==='home')mode=0;render()})
 $('#now').onclick=()=>go(db.today)
 const colors=['#8476c6','#df9941','#549b78','#508ec2','#d77e68','#8b9e4a','#bf719d','#409d9c']
 const paths=['M21 13A9 9 0 0 1 11 3a9.1 9.1 0 1 0 10 10Z','M3 18h18M6 15a6 6 0 0 1 12 0M12 3v2M3 7l2 2M21 7l-2 2M2 14h1M21 14h1','M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12','M21 12a9 9 0 1 1-18 0a9 9 0 1 1 18 0M10 8l6 4-6 4Z','M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14','M5 19Q0 6 21 3Q22 22 5 19ZM3 21l12-11']
@@ -618,7 +624,7 @@ function plot(vals){
 function panel(title,status,score,content,saved=true){return `<div class="card overview">${art}<div class="row"><h2>${title}</h2><span class="tag ${saved?'saved':''}">${status}</span></div><div class="scoreBox"><span class="score">${score}</span><small> / 10</small></div>${content}</div>`}
 
 // ===== 运动 / 饮食两板块（Fork 改造；学习板块已移除，旧 study 数据保留兼容）=====
-let section='home',sportTab=null,exState=null,exSel=null,exFilter='全部',exIdx=0,dietForm={name:'',kcal:'',protein:''},keyEditing=false
+let section='home',sportTab=null,exState=null,exSel=null,exDirty=false,exFilter='全部',exIdx=0,dietForm={name:'',kcal:'',protein:''},keyEditing=false,zhipuSaved=false
 const store={get(k,d){try{let v=localStorage.getItem('rixu_'+k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem('rixu_'+k,JSON.stringify(v))}catch{}},del(k){try{localStorage.removeItem('rixu_'+k)}catch{}}}
 // 动作库：[名称, 分组, 主肌群, 辅助肌群, 默认重量kg, 步进, 默认次数, 图标, 自重动作]
 const EX_LIB=[
@@ -681,9 +687,9 @@ function initEx(){
  })
 }
 async function saveSection(sec,items,msg){
- if(writing)return;writing=true
- try{db=await api({day,section:sec,items});toast(msg);render()}
- catch{toast('保存失败，请重试')}
+ if(writing)return false;writing=true
+ try{db=await api({day,section:sec,items});toast(msg);render();return true}
+ catch{toast('保存失败，内容已保留，请重试');return false}
  finally{writing=false}
 }
 function muscleVolume(){
@@ -822,7 +828,7 @@ function exDetail(e){
   <button class="addset" id="addSet" ${e.sets.length>=12?'disabled':''}>+ 加一组</button></div>`
 }
 function bindSport(){
- all('[data-sporttab]').forEach(el=>el.onclick=()=>{sportTab=el.dataset.sporttab;render()})
+ all('[data-sporttab]').forEach(el=>el.onclick=()=>{if(el.dataset.sporttab!=='anaerobic'&&exDirty&&!confirm('还有未存档的训练组，确定放弃吗？'))return;if(el.dataset.sporttab!=='anaerobic'){exState=null;exDirty=false}sportTab=el.dataset.sporttab;render()})
  if(sportTab==='cardio'){
   $('#bbEntry').onclick=()=>{sportTab='badminton';render()}
   $('#archiveCardio').onclick=()=>{
@@ -948,22 +954,22 @@ function bindSport(){
  let sel=exState.find(e=>e.name===exSel)
  if(sel){
   $('#closeEx').onclick=()=>{exSel=null;render()}
-  all('[data-w]').forEach(el=>el.onclick=()=>{sel.w=Math.max(0,Math.round((sel.w+Number(el.dataset.w)*sel.step)*10)/10);render()})
-  all('[data-chk]').forEach(el=>el.onclick=()=>{let s=sel.sets[+el.dataset.chk];s.done=!s.done;render()})
-  all('[data-rep]').forEach(el=>el.onclick=()=>{let [j,d]=el.dataset.rep.split(',').map(Number);sel.sets[j].reps=Math.max(sel.valStep,Math.min(sel.metric==='time'?3600:200,sel.sets[j].reps+d*sel.valStep));render()})
-  all('[data-delset]').forEach(el=>el.onclick=()=>{if(sel.sets.length>1)sel.sets.splice(+el.dataset.delset,1);render()})
-  $('#addSet').onclick=()=>{if(sel.sets.length<12)sel.sets.push({reps:sel.sets.at(-1)?.reps||12,done:false});render()}
+  all('[data-w]').forEach(el=>el.onclick=()=>{sel.w=Math.max(0,Math.round((sel.w+Number(el.dataset.w)*sel.step)*10)/10);exDirty=true;render()})
+  all('[data-chk]').forEach(el=>el.onclick=()=>{let s=sel.sets[+el.dataset.chk];s.done=!s.done;exDirty=true;render()})
+  all('[data-rep]').forEach(el=>el.onclick=()=>{let [j,d]=el.dataset.rep.split(',').map(Number);sel.sets[j].reps=Math.max(sel.valStep,Math.min(sel.metric==='time'?3600:200,sel.sets[j].reps+d*sel.valStep));exDirty=true;render()})
+  all('[data-delset]').forEach(el=>el.onclick=()=>{if(sel.sets.length>1){sel.sets.splice(+el.dataset.delset,1);exDirty=true}render()})
+  $('#addSet').onclick=()=>{if(sel.sets.length<12){sel.sets.push({reps:sel.sets.at(-1)?.reps||12,done:false});exDirty=true}render()}
  }
- $('#archiveEx').onclick=()=>{
+ $('#archiveEx').onclick=async()=>{
   let items=exState.map(e=>({name:e.name,metric:e.metric,w:e.metric==='weight_reps'?e.w:0,sets:e.sets.filter(s=>s.done).map(s=>s.reps)})).filter(x=>x.sets.length)
   if(!items.length)return toast('还没有打勾的组，先练一组再存档')
-  exState=null;exSel=null;saveSection('strength',items,'本批次已存档')
+  if(await saveSection('strength',items,'本批次已存档')){exState=null;exSel=null;exDirty=false;render()}
  }
 }
 function dietView(){
  let items=db.days[day]?.diet||[],goal=store.get('protein_goal',120)
  let protein=items.reduce((a,x)=>a+x.protein,0),kcal=items.reduce((a,x)=>a+x.kcal,0)
- let pct=Math.min(100,Math.round(protein/goal*100)),savedKey=store.get('zhipu_key','')
+ let pct=Math.min(100,Math.round(protein/goal*100)),savedKey=zhipuSaved
  return `<div class="card"><div class="row"><h2>今日饮食</h2><small>蛋白质目标 <input id="proteinGoal" type="number" inputmode="numeric" value="${goal}" style="width:56px"> g</small></div>
   <div style="margin-top:10px">蛋白质 <b>${protein}g</b> / ${goal}g · ${pct}%</div>
   <div class="progress"><i style="width:${pct}%"></i></div>
@@ -973,11 +979,11 @@ function dietView(){
   <input class="field" id="dietProtein" type="number" inputmode="numeric" placeholder="蛋白质 g" value="${dietForm.protein}"></div>
   <label class="run" for="dietPhoto" style="display:block;text-align:center;margin:8px 0">📷 拍照 AI 识别热量/蛋白质</label>
   <input id="dietPhoto" type="file" accept="image/*" hidden>
-  <div class="help" id="dietHint">识别用智谱 GLM-4.6V-Flash（免费档），Key 只存本机。结果为估计，确认后再记入。</div>
+  <div class="help" id="dietHint">识别用智谱 GLM-4.6V-Flash（免费档），Key 加密存本机。结果为估计，确认后再记入。</div>
   ${savedKey&&!keyEditing
    ?`<div class="keyready"><span class="dot"></span><span>拍照识别已就绪</span><button class="link" id="editKey">更换</button></div>`
    :`<div class="keyrow"><input class="field" id="zhipuKey" type="password" autocomplete="off"
-     placeholder="${savedKey?'输入新 Key 更换':'智谱 API Key（填一次，本机保存）'}">
+     placeholder="${savedKey?'输入新 Key 更换':'智谱 API Key（填一次，加密保存）'}">
     <button class="run" id="saveKey">保存</button>
     ${savedKey?'<button class="link" id="clearKey">清除</button><button class="link" id="cancelKey">取消</button>':''}</div>
    ${savedKey?'':'<div class="help">尚未保存 Key：填入后点「保存」，之后不再显示。</div>'}`}
@@ -990,26 +996,30 @@ function bindDiet(){
  $('#proteinGoal').onchange=e=>{let g=+e.target.value;if(g>0){store.set('protein_goal',g);render()}}
  if($('#editKey'))$('#editKey').onclick=()=>{keyEditing=true;render();$('#zhipuKey')?.focus()}
  if($('#cancelKey'))$('#cancelKey').onclick=()=>{keyEditing=false;render()}
- if($('#saveKey'))$('#saveKey').onclick=()=>{
+ if($('#saveKey'))$('#saveKey').onclick=async()=>{
   let v=$('#zhipuKey').value.trim()
   if(!v)return toast('先把 Key 填进输入框')
-  store.set('zhipu_key',v);keyEditing=false;render();toast('Key 已保存，拍照识别已就绪')
+  try{await zhipuKeyRequest('save',v);zhipuSaved=true;store.del('zhipu_key');keyEditing=false;render();toast('Key 已加密保存，拍照识别已就绪')}
+  catch{toast('Key 保存失败，请重试')}
  }
- if($('#clearKey'))$('#clearKey').onclick=()=>{store.del('zhipu_key');keyEditing=false;render();toast('Key 已清除')}
- $('#addDiet').onclick=()=>{
+ if($('#clearKey'))$('#clearKey').onclick=async()=>{
+  try{await zhipuKeyRequest('clear');zhipuSaved=false;store.del('zhipu_key');keyEditing=false;render();toast('Key 已清除')}
+  catch{toast('Key 清除失败，请重试')}
+ }
+ $('#addDiet').onclick=async()=>{
   sync();let name=dietForm.name.trim(),kcal=+dietForm.kcal,protein=+dietForm.protein
   if(!name||!(kcal>=0)||!(protein>=0))return toast('请填食物名称、热量和蛋白质')
   let items=[...(db.days[day]?.diet||[]),{name,kcal:Math.round(kcal),protein:Math.round(protein)}]
-  dietForm={name:'',kcal:'',protein:''};saveSection('diet',items,'已记入')
+  if(await saveSection('diet',items,'已记入')){dietForm={name:'',kcal:'',protein:''};render()}
  }
  all('[data-deldiet]').forEach(el=>el.onclick=()=>{
   let items=[...(db.days[day]?.diet||[])];items.splice(+el.dataset.deldiet,1);saveSection('diet',items,'已删除')
  })
  $('#dietPhoto').onchange=async e=>{
   let f=e.target.files[0];if(!f)return
-  let typed=($('#zhipuKey')?.value||'').trim(),key=typed||store.get('zhipu_key','')
-  if(!key)return toast('先填智谱 API Key 并保存，或手动录入')
-  if(typed)store.set('zhipu_key',typed)
+  let typed=($('#zhipuKey')?.value||'').trim()
+  if(!typed&&!zhipuSaved)return toast('先填智谱 API Key 并保存，或手动录入')
+  if(typed){try{await zhipuKeyRequest('save',typed);zhipuSaved=true;store.del('zhipu_key')}catch{return toast('Key 保存失败，请重试')}}
   $('#dietHint').textContent='识别中…'
   try{
    let url=URL.createObjectURL(f),img=new Image();img.src=url;await img.decode()
@@ -1020,10 +1030,10 @@ function bindDiet(){
    if(window.Rixu&&Rixu.recognize){ // 安卓：原生桥转发（WebView 直连会被 CORS 拦）
     j=await new Promise((res,rej)=>{let id='cb'+Date.now();window.__rixuCb=window.__rixuCb||{}
      window.__rixuCb[id]=t=>{try{res(JSON.parse(t))}catch{rej(Error())}}
-     setTimeout(()=>rej(Error()),70000);Rixu.recognize(key,image,id)})
+     setTimeout(()=>rej(Error()),70000);Rixu.recognize(image,id)})
    }else{ // 电脑：经本机 app.py /recognize 转发
     let r=await fetch('/recognize',{method:'POST',headers:{'Content-Type':'application/json'},
-     body:JSON.stringify({key,image})})
+     body:JSON.stringify({image})})
     if(!r.ok)throw Error()
     j=await r.json()
    }
@@ -1209,12 +1219,16 @@ const analyst='你是餐食能量估算助手。仅分析这一餐。用户文�
 let mealKey='',savedKey=false,canSave=false,pendingMeal,mealNumber=0
 const setupDialog=$('#apiSettings'),mealDialog=$('#meal')
 function configured(){return !!mealKey||savedKey}
-async function keyRequest(action,key=''){
+async function keyRequest(action,key='',slot='deepseek'){
  if(mobile){
+  if(slot==='zhipu'){
+   if(action!=='status'&&!Rixu.setZhipuKey(key))throw Error()
+   return {saved:!!Rixu.hasZhipuKey?.(),supported:!!Rixu.setZhipuKey}
+  }
   if(action!=='status'&&!Rixu.setKey(key))throw Error()
   return {saved:!!Rixu.hasKey?.(),supported:!!Rixu.setKey}
  }
- const response=await fetch('/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,key})})
+ const response=await fetch('/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,key,slot})})
  if(!response.ok)throw Error()
  return response.json()
 }
@@ -1225,6 +1239,16 @@ function keyDisplay(){
 const keyReady=keyRequest('status').then(r=>{
  savedKey=r.saved;canSave=r.supported;keyDisplay()
 }).catch(()=>{})
+async function zhipuKeyRequest(action,key=''){return keyRequest(action,key,'zhipu')}
+// 旧版智谱 Key 明文存 localStorage：迁入加密存储后删除明文
+;(async()=>{
+ try{
+  let legacy=store.get('zhipu_key','')
+  if(legacy){await zhipuKeyRequest('save',legacy);store.del('zhipu_key')}
+  zhipuSaved=(await zhipuKeyRequest('status')).saved
+  if(section==='diet')render()
+ }catch{}
+})()
 async function settings(){
  await keyReady
  $('#token').value=''
