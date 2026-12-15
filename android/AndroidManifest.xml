@@ -1,4 +1,5 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.rixu.journal" android:versionCode="3" android:versionName="2.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="cn.rixu.journal" android:versionCode="6" android:versionName="2.4">
+ <uses-permission android:name="android.permission.INTERNET"/>
  <uses-sdk android:minSdkVersion="28" android:targetSdkVersion="35"/>
  <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS"/>
  <application android:label="日序" android:icon="@drawable/sun" android:allowBackup="false" android:theme="@android:style/Theme.Material.Light.NoActionBar" android:usesCleartextTraffic="false">

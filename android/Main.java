@@ -62,6 +62,91 @@ public class Main extends Activity {
     }
     @Override public void onDestroy() {view.destroy();super.onDestroy();}
     public final class Bridge {
+        @JavascriptInterface public boolean firstReview(){
+            if(prefs.getBoolean("reviewPrompted",false))return false;
+            prefs.edit().putBoolean("reviewPrompted",true).apply();
+            return !access();
+        }
+        private javax.crypto.SecretKey secret(boolean create) throws Exception {
+            String alias="rixu.deepseek";
+            java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
+            ks.load(null);
+            if(!create || ks.containsAlias(alias))
+                return (javax.crypto.SecretKey)ks.getKey(alias,null);
+            javax.crypto.KeyGenerator g=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore");
+            g.init(new android.security.keystore.KeyGenParameterSpec.Builder(alias,
+                android.security.keystore.KeyProperties.PURPOSE_ENCRYPT |
+                android.security.keystore.KeyProperties.PURPOSE_DECRYPT)
+                .setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build());
+            return g.generateKey();
+        }
+        @JavascriptInterface public boolean hasKey(){return prefs.contains("mealCipher");}
+        @JavascriptInterface public boolean setKey(String value){
+            if(value.isEmpty())return prefs.edit().remove("mealCipher").commit();
+            if(!value.matches("[A-Za-z0-9._-]{8,256}"))return false;
+            try{
+                javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true));
+                String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+
+                    Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
+                return prefs.edit().putString("mealCipher",payload).commit();
+            }catch(Exception e){return false;}
+        }
+        private String savedKey() throws Exception {
+            String[] parts=prefs.getString("mealCipher","").split("[.]");
+            javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false),
+                new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+            return new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
+        }
+
+        @JavascriptInterface public void analyze(String key,String body,int requestId){
+            new Thread(()->{
+                javax.net.ssl.HttpsURLConnection c=null;
+                int status=0;
+                String encoded="";
+                try {
+                    byte[] data=body.getBytes("UTF-8");
+                    String token;
+                    try {token=key.isEmpty()?savedKey():key;}
+                    catch(Exception unavailable){status=401;throw unavailable;}
+                    if(!token.matches("[A-Za-z0-9._-]{8,256}") || data.length>8000000 ||
+                        !"deepseek-flash".equals(new org.json.JSONObject(body).getString("model")))
+                        throw new IOException();
+                    c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.deepseek.com/chat/completions").openConnection();
+                    c.setInstanceFollowRedirects(false);
+                    c.setConnectTimeout(15000);
+                    c.setReadTimeout(45000);
+                    c.setRequestMethod("POST");
+                    c.setRequestProperty("Authorization","Bearer "+token);
+                    c.setRequestProperty("Content-Type","application/json");
+                    c.setDoOutput(true);
+                    c.setFixedLengthStreamingMode(data.length);
+                    try(OutputStream out=c.getOutputStream()){out.write(data);}
+                    status=c.getResponseCode();
+                    if(status==200){
+                        ByteArrayOutputStream buf=new ByteArrayOutputStream();
+                        try(InputStream in=c.getInputStream()){
+                            byte[] chunk=new byte[4096];
+                            int n;
+                            while((n=in.read(chunk))!=-1){
+                                if(buf.size()+n>131072)throw new IOException();
+                                buf.write(chunk,0,n);
+                            }
+                        }
+                        String result=new org.json.JSONObject(buf.toString("UTF-8")).getJSONArray("choices")
+                            .getJSONObject(0).getJSONObject("message").getString("content");
+                        encoded=Base64.encodeToString(result.getBytes("UTF-8"),Base64.NO_WRAP);
+                    }
+                } catch(Exception e){if(status!=401)status=0;}
+                finally {if(c!=null)c.disconnect();}
+                String js="window.mealReply && window.mealReply("+requestId+","+status+",'"+encoded+"')";
+                view.post(()->view.evaluateJavascript(js,null));
+            }).start();
+        }
+        @JavascriptInterface public String plans() {return prefs.getString("plans","{}");}
+        @JavascriptInterface public boolean savePlans(String s) {return prefs.edit().putString("plans",s).commit();}
+        @JavascriptInterface public String taskId() {return java.util.UUID.randomUUID().toString().replace("-","");}
         private File file(String id) throws IOException {
             if(id==null || !id.matches("[a-f0-9]{32}"))throw new IOException();
             return new File(getFilesDir(),id+".jpg");

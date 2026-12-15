@@ -1,6 +1,6 @@
 """日序 · 本机个人习惯记录"""
 import json, base64, uuid, re
-import os
+import os, http.client
 import sqlite3
 import webbrowser
 from datetime import date
@@ -12,12 +12,14 @@ ROOT = Path(__file__).resolve().parent
 DB = Path(os.environ.get('RIXU_DB', ROOT / 'rixu.db'))
 from datetime import datetime, timedelta
 
-WINDOWS = {'sleep': (1080, 360), 'wake': (240, 1080),
-           'breakfast': (240, 630), 'lunch': (630, 930), 'dinner': (930, 1440)}
+WINDOWS = {'sleep': (1200, 360), 'wake': (360, 721),
+           'breakfast': (0, 1440), 'lunch': (0, 1440), 'dinner': (0, 1440)}
 
 
 def setup():
     with closing(sqlite3.connect(DB)) as db, db:
+        db.execute('CREATE TABLE IF NOT EXISTS secrets(id INTEGER PRIMARY KEY, cipher BLOB NOT NULL)')
+        db.execute('CREATE TABLE IF NOT EXISTS tasks(id TEXT PRIMARY KEY, day TEXT NOT NULL, title TEXT NOT NULL, done INTEGER NOT NULL DEFAULT 0)')
         db.execute('CREATE TABLE IF NOT EXISTS days(day TEXT PRIMARY KEY, scores TEXT, note TEXT)')
         db.execute('CREATE TABLE IF NOT EXISTS pictures(id TEXT PRIMARY KEY, jpg BLOB)')
         db.execute('CREATE TABLE IF NOT EXISTS journal(day TEXT PRIMARY KEY, body TEXT)')
@@ -72,10 +74,25 @@ def apply(db, p, now):
         if key in entry['events']:
             raise ValueError
         entry['events'][key] = dict(t=minute, ms=ms, state='desktop')
+    elif 'energy' in p:
+        k = p['energy']
+        if k not in ('breakfast','lunch','dinner') or k not in entry['events']:
+            raise ValueError
+        source = [[m['id'],m['text'],m.get('photo') or '']
+                  for m in entry.get('memories',[]) if m['key']==k]
+        result = p['result']
+        if not source or source != p['source'] or not isinstance(result,dict):
+            raise ValueError
+        if (any(type(result[f]) is not int for f in ('low','high','total'))
+                or not 0 <= result['low'] <= result['total'] <= result['high'] <= 50000
+                or not isinstance(result['detail'],str) or len(result['detail'])>4000):
+            raise ValueError
+        entry.setdefault('energy',{})[k] = {f:result[f] for f in ('low','high','total','detail')}
     elif 'memory' in p:
         if set(p)-{'segment'} != {'day','memory','text','photo','id'}:
             raise ValueError
         k=p['memory']
+        entry.get('energy',{}).pop(k,None)
         if k not in entry['events'] and k not in entry['minutes'] and k not in timers:
             raise ValueError
         text=p['text']
@@ -118,15 +135,105 @@ def apply(db, p, now):
     return day
 
 
+def plan(db, p, now):
+    day = p['day']
+    if (not isinstance(day, str) or date.fromisoformat(day).isoformat()!=day
+            or not '1900-01-01' <= day <= now.date().isoformat()):
+        raise ValueError
+    action = p['task']
+    if action in ('add', 'edit'):
+        if not isinstance(p['title'], str) or not 1 <= len(p['title'].strip()) <= 200:
+            raise ValueError
+        title = p['title'].strip()
+    if action == 'add':
+        db.execute('INSERT INTO tasks(id,day,title) VALUES(?,?,?)',(uuid.uuid4().hex,day,title))
+    else:
+        if not isinstance(p['id'],str):
+            raise ValueError
+        args = (p['id'],day)
+        if action == 'edit':
+            changed=db.execute('UPDATE tasks SET title=? WHERE id=? AND day=?',(title,*args))
+        elif action == 'check' and type(p['done']) is bool:
+            changed=db.execute('UPDATE tasks SET done=? WHERE id=? AND day=?',(p['done'],*args))
+        elif action == 'delete':
+            changed=db.execute('DELETE FROM tasks WHERE id=? AND day=?',args)
+        else:
+            raise ValueError
+        if not changed.rowcount:
+            raise ValueError
+    return day
+
+
 def data(payload=None, now=None):
     with closing(sqlite3.connect(DB, timeout=10)) as db, db:
         db.execute('BEGIN IMMEDIATE' if payload is not None else 'BEGIN')
         now = now or datetime.now()
-        saved = apply(db, payload, now) if payload is not None else None
+        saved = None
+        if payload is not None:
+            saved = plan(db,payload,now) if isinstance(payload,dict) and 'task' in payload else apply(db,payload,now)
+        plans = {}
+        for d,key,title,done in db.execute('SELECT day,id,title,done FROM tasks ORDER BY rowid'):
+            plans.setdefault(d,[]).append(dict(id=key,title=title,done=bool(done)))
         days = {d:dict(scores=json.loads(s), note=n, legacy=True)
                 for d,s,n in db.execute('SELECT * FROM days')}
         days.update({d:json.loads(b) for d,b in db.execute('SELECT * FROM journal')})
-        return dict(today=now.date().isoformat(), days=days, saved=saved)
+        return dict(today=now.date().isoformat(), days=days, saved=saved, plans=plans)
+
+
+def protect(value, decrypt=False):
+    """Encrypt for the current Windows user. Never fall back to plaintext."""
+    import ctypes as c
+    from ctypes import wintypes as w
+    class Blob(c.Structure):
+        _fields_ = [('size',w.DWORD),('ptr',c.c_void_p)]
+    buf = c.create_string_buffer(value)
+    src, dst = Blob(len(value),c.addressof(buf)), Blob()
+    lib = c.windll.crypt32
+    fn = lib.CryptUnprotectData if decrypt else lib.CryptProtectData
+    if not fn(c.byref(src),None,None,None,None,1,c.byref(dst)):
+        raise OSError('DPAPI')
+    try:
+        return c.string_at(dst.ptr,dst.size)
+    finally:
+        c.windll.kernel32.LocalFree(c.c_void_p(dst.ptr))
+
+
+def vault(action, key=''):
+    with closing(sqlite3.connect(DB)) as db, db:
+        if action == 'save':
+            if not re.fullmatch(r'[A-Za-z0-9._-]{8,256}',key):
+                raise ValueError
+            db.execute('INSERT OR REPLACE INTO secrets VALUES(1,?)',(protect(key.encode()),))
+        elif action == 'clear':
+            db.execute('DELETE FROM secrets')
+        elif action not in ('status','load'):
+            raise ValueError
+        row = db.execute('SELECT cipher FROM secrets WHERE id=1').fetchone()
+        if action == 'load':
+            return protect(row[0],True).decode('ascii') if row else ''
+        return dict(saved=bool(row),supported=os.name=='nt')
+
+
+
+def analyze(token, payload):
+    if not re.fullmatch(r'Bearer [A-Za-z0-9._-]{8,256}',token):
+        return dict(status=401)
+    request = json.loads(payload)
+    if not isinstance(request,dict) or request.get('model') != 'deepseek-flash':
+        raise ValueError
+    connection = http.client.HTTPSConnection('api.deepseek.com', timeout=45)
+    try:
+        connection.request('POST','/chat/completions',payload,
+                           {'Authorization':token,'Content-Type':'application/json'})
+        response = connection.getresponse()
+        if response.status != 200:
+            return dict(status=response.status)
+        content = json.loads(response.read(131072))['choices'][0]['message']['content']
+        return dict(status=200,content=content)
+    except (OSError,http.client.HTTPException,ValueError,KeyError,IndexError,TypeError):
+        return dict(status=0)
+    finally:
+        connection.close()
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -158,15 +265,28 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if (self.path != '/data' or self.headers.get('Origin') != 'http://' + self.server.addr
+        if (self.path not in ('/data','/analyze','/key') or self.headers.get('Host') != self.server.addr or self.headers.get('Origin') != 'http://' + self.server.addr
                 or self.headers.get('Content-Type') != 'application/json'):
             return self.send_error(403)
         try:
             size = int(self.headers['Content-Length'])
-            if not 0 < size <= 2500000:
+            if self.path == '/key' and 0 < size <= 1024:
+                p = json.loads(self.rfile.read(size))
+                if p['action'] not in ('save','status','clear'):
+                    raise ValueError
+                return self.reply(vault(p['action'],p.get('key','')))
+            if self.path == '/analyze' and 0 < size <= 8000000:
+                token = self.headers.get('Authorization')
+                if not token:
+                    try:
+                        token = 'Bearer '+vault('load')
+                    except (OSError,ValueError):
+                        return self.reply(dict(status=401))
+                return self.reply(analyze(token,self.rfile.read(size)))
+            if self.path != '/data' or not 0 < size <= 2500000:
                 raise ValueError
             self.reply(data(json.loads(self.rfile.read(size))))
-        except (ValueError, TypeError, KeyError):
+        except (ValueError, TypeError, KeyError, OSError, sqlite3.Error):
             self.send_error(400)
 
 
