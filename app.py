@@ -108,7 +108,7 @@ def apply(db, p, now):
             items.remove(item)
     elif 'section' in p:
         # 运动/饮食/学习三板块：整表替换当天该板块记录
-        if set(p) != {'day','section','items'} or p['section'] not in ('strength','diet','study'):
+        if set(p) != {'day','section','items'} or p['section'] not in ('strength','diet','study','cardio'):
             raise ValueError
         items = p['items']
         if not isinstance(items, list) or len(items) > 50:
@@ -133,6 +133,11 @@ def apply(db, p, now):
                         or not 1 <= len(it['name']) <= 50
                         or type(it['kcal']) is not int or not 0 <= it['kcal'] <= 10000
                         or type(it['protein']) is not int or not 0 <= it['protein'] <= 1000):
+                    raise ValueError
+            elif p['section'] == 'cardio':
+                if (set(it) != {'name','minutes'} or not isinstance(it['name'], str)
+                        or not 1 <= len(it['name']) <= 20
+                        or type(it['minutes']) is not int or not 1 <= it['minutes'] <= 1440):
                     raise ValueError
             else:
                 if (set(it) != {'cat','kind','text'}

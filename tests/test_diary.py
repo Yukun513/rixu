@@ -61,6 +61,15 @@ class SectionTest(unittest.TestCase):
                     'items':[{'cat':'计量经济学','kind':'错题','text':'异方差检验'}]},self.now)
         self.assertEqual(r['days']['2026-12-14']['study'][0]['kind'],'错题')
 
+    def test_cardio(self):
+        r=app.data({'day':'2026-12-14','section':'cardio',
+            'items':[{'name':'羽毛球','minutes':90},{'name':'跑步','minutes':30}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['cardio'][0]['minutes'],90)
+        for bad in [{'name':'羽毛球','minutes':0},{'name':'羽毛球','minutes':1441},
+                    {'name':'','minutes':30},{'name':'羽毛球','minutes':1.5}]:
+            with self.assertRaises(Exception):
+                app.data({'day':'2026-12-14','section':'cardio','items':[bad]},self.now)
+
     def test_section_validation(self):
         for bad in [
             {'day':'2026-12-14','section':'x','items':[]},
