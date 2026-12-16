@@ -135,7 +135,7 @@ def apply(db, p, now):
                 raise ValueError
             if p['section'] == 'strength':
                 metric = it.get('metric', 'weight_reps')  # 旧存档无 metric 按 weight_reps
-                if (not {'name','w','sets'} <= set(it) <= {'name','w','sets','metric'}
+                if (not {'name','w','sets'} <= set(it) <= {'name','w','sets','metric','ws'}
                         or metric not in ('weight_reps','reps','time')
                         or not isinstance(it['name'], str)
                         or not 1 <= len(it['name']) <= 30
@@ -143,7 +143,13 @@ def apply(db, p, now):
                         or (metric != 'weight_reps' and it['w'] != 0)
                         or not isinstance(it['sets'], list) or not 1 <= len(it['sets']) <= 12
                         or any(type(r) is not int or not 1 <= r <= (3600 if metric == 'time' else 200)
-                               for r in it['sets'])):
+                               for r in it['sets'])
+                        # ws=每组重量（与 sets 等长）；旧存档无 ws 按统一 w 兼容
+                        or ('ws' in it and (metric != 'weight_reps'
+                            or not isinstance(it['ws'], list)
+                            or len(it['ws']) != len(it['sets'])
+                            or any(type(x) not in (int, float) or not 0 <= x <= 500
+                                   for x in it['ws'])))):
                     raise ValueError
             elif p['section'] == 'diet':
                 if (set(it) != {'name','kcal','protein'} or not isinstance(it['name'], str)

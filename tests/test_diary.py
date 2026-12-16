@@ -193,7 +193,15 @@ class MetricTest(unittest.TestCase):
         r=app.data({'day':'2026-12-14','section':'strength','items':items},self.now)
         got=r['days']['2026-12-14']['strength']
         self.assertEqual([x.get('metric') for x in got],['weight_reps','reps','time',None])
+        # 每组独立重量 ws：与 sets 等长，旧格式无 ws 仍可存（上行高位下拉）
+        r=app.data({'day':'2026-12-14','section':'strength','items':[
+            {'name':'腿屈伸','metric':'weight_reps','w':30,'sets':[15,12,10],'ws':[30,32.5,35]}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['strength'][0]['ws'],[30,32.5,35])
         for bad in [
+            {'name':'腿屈伸','metric':'weight_reps','w':30,'sets':[15,12],'ws':[30]},        # ws 与 sets 不等长
+            {'name':'腿屈伸','metric':'weight_reps','w':30,'sets':[15],'ws':[501]},          # 每组重量超上限
+            {'name':'腿屈伸','metric':'weight_reps','w':30,'sets':[15],'ws':[-1]},
+            {'name':'引体向上','metric':'reps','w':0,'sets':[8],'ws':[0]},                   # 自重不带 ws
             {'name':'平板支撑','metric':'time','w':5,'sets':[60]},       # time 不带重量
             {'name':'引体向上','metric':'reps','w':0,'sets':[201]},      # 次数超上限
             {'name':'平板支撑','metric':'time','w':0,'sets':[3601]},     # 秒数超上限
