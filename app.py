@@ -246,7 +246,7 @@ def protect(value, decrypt=False):
 
 
 def vault(action, key='', slot='deepseek'):
-    sid = {'deepseek':1,'zhipu':2}.get(slot)
+    sid = {'deepseek':1,'zhipu':2,'notion':3}.get(slot)
     if sid is None:
         raise ValueError
     with closing(sqlite3.connect(DB)) as db, db:
@@ -307,6 +307,79 @@ def recognize(payload, opener=urllib.request.urlopen):
         return json.loads(r.read(1000000))
 
 
+def merge_import(db, payload):
+    """导入合并：按天合并，板块记录并集去重，其余字段本地优先、空缺补入，不丢数据。"""
+    if not isinstance(payload, dict) or not isinstance(payload.get('days'), dict):
+        raise ValueError
+    if len(payload['days']) > 5000:
+        raise ValueError
+    for day, inc in payload['days'].items():
+        if date.fromisoformat(day).isoformat() != day or not isinstance(inc, dict):
+            raise ValueError
+        row = db.execute('SELECT body FROM journal WHERE day=?', (day,)).fetchone()
+        entry = json.loads(row[0]) if row else dict(events={}, minutes={}, note='')
+        for sec in ('strength','diet','cardio','study'):
+            items = inc.get(sec)
+            if isinstance(items, list):
+                cur = entry.get(sec) or []
+                seen = {json.dumps(x, sort_keys=True, ensure_ascii=False) for x in cur}
+                for x in items[:50]:
+                    k = json.dumps(x, sort_keys=True, ensure_ascii=False)
+                    if k not in seen:
+                        cur.append(x); seen.add(k)
+                entry[sec] = cur[:50]
+        for k in ('events','minutes','timers','energy'):
+            if isinstance(inc.get(k), dict):
+                cur = entry.setdefault(k, {})
+                for kk, vv in inc[k].items():
+                    cur.setdefault(kk, vv)
+        if isinstance(inc.get('memories'), list):
+            cur = entry.setdefault('memories', [])
+            ids = {m.get('id') for m in cur if isinstance(m, dict)}
+            cur += [m for m in inc['memories'] if isinstance(m, dict) and m.get('id') not in ids]
+        if not entry.get('note') and isinstance(inc.get('note'), str):
+            entry['note'] = inc['note'][:500]
+        db.execute('INSERT OR REPLACE INTO journal VALUES(?,?)', (day, json.dumps(entry)))
+    plans = payload.get('plans')
+    if isinstance(plans, dict):
+        for day, items in plans.items():
+            if date.fromisoformat(day).isoformat() != day or not isinstance(items, list):
+                raise ValueError
+            for t in items:
+                if isinstance(t, dict) and isinstance(t.get('id'), str) and isinstance(t.get('title'), str):
+                    db.execute('INSERT OR IGNORE INTO tasks(id,day,title,done) VALUES(?,?,?,?)',
+                               (t['id'], day, t['title'][:200], 1 if t.get('done') else 0))
+
+
+NOTION_PATH = re.compile(r'^(databases/[0-9a-f-]{32,36}|pages(/[0-9a-f-]{32,36})?)$')
+
+def notion_call(payload, opener=urllib.request.urlopen):
+    """Notion 直连代理：Token 只经本机加密存储读取，不进日志。"""
+    if not isinstance(payload, dict) or set(payload) != {'method','path','body'}:
+        raise ValueError
+    method, path, body = payload['method'], payload['path'], payload['body']
+    if method not in ('GET','POST','PATCH') or not isinstance(path, str) or not NOTION_PATH.match(path):
+        raise ValueError
+    if body is not None and not isinstance(body, dict):
+        raise ValueError
+    token = vault('load', slot='notion')
+    if not token:
+        raise ValueError
+    req = urllib.request.Request('https://api.notion.com/v1/' + path, method=method,
+        data=json.dumps(body).encode() if body is not None else None,
+        headers={'Authorization': 'Bearer ' + token, 'Notion-Version': '2025-09-03',
+                 'Content-Type': 'application/json'})
+    try:
+        with opener(req, timeout=30) as r:
+            return dict(status=r.status, body=json.loads(r.read(1000000) or b'{}'))
+    except urllib.error.HTTPError as e:
+        try:
+            detail = json.loads(e.read(100000) or b'{}')
+        except ValueError:
+            detail = {}
+        return dict(status=e.code, body=detail)
+
+
 class Handler(BaseHTTPRequestHandler):
     def reply(self, body, mime='application/json'):
         if isinstance(body, dict):
@@ -336,7 +409,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_error(404)
 
     def do_POST(self):
-        if (self.path not in ('/data','/recognize','/analyze','/key') or self.headers.get('Host') != self.server.addr or self.headers.get('Origin') != 'http://' + self.server.addr
+        if (self.path not in ('/data','/recognize','/analyze','/key','/notion','/import') or self.headers.get('Host') != self.server.addr or self.headers.get('Origin') != 'http://' + self.server.addr
                 or self.headers.get('Content-Type') != 'application/json'):
             return self.send_error(403)
         try:
@@ -356,6 +429,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(analyze(token,self.rfile.read(size)))
             if self.path == '/recognize' and 0 < size <= 2500000:
                 return self.reply(recognize(json.loads(self.rfile.read(size))))
+            if self.path == '/notion' and 0 < size <= 200000:
+                return self.reply(notion_call(json.loads(self.rfile.read(size))))
+            if self.path == '/import' and 0 < size <= 10000000:
+                payload = json.loads(self.rfile.read(size))
+                with closing(sqlite3.connect(DB, timeout=10)) as db, db:
+                    db.execute('BEGIN IMMEDIATE')
+                    merge_import(db, payload)
+                return self.reply(data())
             if self.path != '/data' or not 0 < size <= 2500000:
                 raise ValueError
             self.reply(data(json.loads(self.rfile.read(size))))
