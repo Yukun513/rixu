@@ -35,7 +35,10 @@ class DiaryTest(unittest.TestCase):
         self.assertEqual(result['saved'],'2025-12-31')
         self.assertRaises(ValueError,app.data,{'stamp':'sleep'},now)
         self.assertRaises(ValueError,app.data,{'stamp':'wake'},now)
-        self.assertEqual(app.data({'stamp':'breakfast'},now)['saved'],'2026-01-01')
+        self.assertEqual(app.data({'stamp':'breakfast'},now)['saved'],'2025-12-31')
+        self.assertEqual(app.data(now=now)['today'],'2025-12-31')
+        self.assertEqual(app.data(now=now.replace(hour=6))['today'],'2026-01-01')
+        self.assertEqual(app.data({'stamp':'sleep'},now.replace(hour=20))['saved'],'2026-01-01')
 
     def test_boundaries(self):
         for key,allowed,blocked in [
@@ -50,7 +53,7 @@ class DiaryTest(unittest.TestCase):
                     self.assertRaises(ValueError,app.data,dict(stamp=key),now)
                     continue
                 d=app.data(dict(stamp=key),now)['saved']
-                self.assertEqual(d,(now.date()-app.timedelta(days=int(key=='sleep' and t<360))).isoformat())
+                self.assertEqual(d,(now.date()-app.timedelta(days=int(t<360))).isoformat())
                 self.assertRaises(ValueError,app.data,dict(stamp=key),now)
 
     @unittest.skipUnless(sys.platform=='win32','Windows DPAPI')
@@ -63,22 +66,6 @@ class DiaryTest(unittest.TestCase):
         self.assertNotIn(key,str(app.data()))
         self.assertFalse(app.vault('clear')['saved'])
         self.assertEqual(app.vault('load'),'')
-
-    def test_vault_slots(self):
-        orig=app.protect
-        app.protect=lambda v,decrypt=False: v[::-1]
-        try:
-            app.vault('save','deepseek-dummy-1')
-            app.vault('save','zhipu-dummy-222',slot='zhipu')
-            self.assertEqual(app.vault('load'),'deepseek-dummy-1')
-            self.assertEqual(app.vault('load',slot='zhipu'),'zhipu-dummy-222')
-            app.vault('clear',slot='zhipu')
-            self.assertEqual(app.vault('load',slot='zhipu'),'')
-            self.assertEqual(app.vault('load'),'deepseek-dummy-1')
-            with self.assertRaises(ValueError):
-                app.vault('status',slot='bogus')
-        finally:
-            app.protect=orig
 
     def test_immutable(self):
         now=datetime(2026,2,1,8)
@@ -95,6 +82,30 @@ class DiaryTest(unittest.TestCase):
         for bad in [-1,1441,True,1.3]:
             self.assertRaises(ValueError,app.data,dict(x,minutes={'sport':bad}),now)
 
+    def test_vault_slots(self):
+        # 餐食服务商槽位与 Notion 槽位(5)隔离；保存 Notion 不切换当前服务商
+        orig=app.protect
+        app.protect=lambda v,decrypt=False: v[::-1]
+        try:
+            app.vault('save','deepseek-dummy-1')
+            app.vault('save','google-dummy-22',provider='google')
+            app.vault('save','notion-dummy-333',provider='notion')
+            self.assertEqual(app.vault('load'),'deepseek-dummy-1')
+            self.assertEqual(app.vault('load',provider='google'),'google-dummy-22')
+            self.assertEqual(app.vault('load',provider='notion'),'notion-dummy-333')
+            self.assertEqual(app.vault('status')['active'],'google')
+            app.vault('clear',provider='notion')
+            self.assertEqual(app.vault('load',provider='notion'),'')
+            self.assertEqual(app.vault('load',provider='google'),'google-dummy-22')
+            with self.assertRaises((ValueError,KeyError)):
+                app.vault('status',provider='bogus')
+        finally:
+            app.protect=orig
+
+
+if __name__=='__main__':
+    unittest.main()
+
 class SectionTest(unittest.TestCase):
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
@@ -103,18 +114,16 @@ class SectionTest(unittest.TestCase):
         app.setup()
         self.now=datetime(2026,12,14,19,0)
 
-    def test_strength_diet_study(self):
+    def test_strength_and_removed_sections(self):
         r=app.data({'day':'2026-12-14','section':'strength',
                     'items':[{'name':'高位下拉','w':66,'sets':[12,12,10]}]},self.now)
         self.assertEqual(r['days']['2026-12-14']['strength'][0]['w'],66)
-        r=app.data({'day':'2026-12-14','section':'diet',
-                    'items':[{'name':'鸡腿饭','kcal':720,'protein':44}]},self.now)
-        self.assertEqual(r['days']['2026-12-14']['diet'][0]['protein'],44)
         # 板块写入不覆盖已有字段
         self.assertEqual(r['days']['2026-12-14']['strength'][0]['name'],'高位下拉')
-        r=app.data({'day':'2026-12-14','section':'study',
-                    'items':[{'cat':'计量经济学','kind':'错题','text':'异方差检验'}]},self.now)
-        self.assertEqual(r['days']['2026-12-14']['study'][0]['kind'],'错题')
+        # 饮食/学习板块已按上游 3.0 移除：section 写入拒绝，旧数据仍保留在 journal/导出导入中
+        for sec in ('diet','study'):
+            self.assertRaises(ValueError,app.data,
+                {'day':'2026-12-14','section':sec,'items':[]},self.now)
 
     def test_cardio(self):
         r=app.data({'day':'2026-12-14','section':'cardio',
@@ -140,18 +149,14 @@ class SectionTest(unittest.TestCase):
     def test_section_validation(self):
         for bad in [
             {'day':'2026-12-14','section':'x','items':[]},
-            {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':-1,'protein':1}]},
             {'day':'2026-12-14','section':'strength','items':[{'name':'推举','w':50,'sets':[]}]},
             {'day':'2026-12-14','section':'strength','items':[{'name':'推举','w':50,'sets':[10]*13}]},
-            {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':10001,'protein':1}]},
-            {'day':'2026-12-14','section':'diet','items':[{'name':'饭','kcal':1,'protein':1001}]},
-            {'day':'2026-12-14','section':'study','items':[{'cat':'语文','kind':'错题','text':'x'}]},
-            {'day':'2026-12-15','section':'diet','items':[]},
+            {'day':'2026-12-15','section':'strength','items':[]},
         ]:
             self.assertRaises(ValueError,app.data,bad,self.now)
 
 class StrengthLibraryTest(unittest.TestCase):
-    # 2026-12-14 运动大改：动作库整批存档（含自重动作 w=0）与旧 study 数据兼容
+    # 2026-12-14 运动大改：动作库整批存档（含自重动作 w=0）
     def setUp(self):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
@@ -170,10 +175,6 @@ class StrengthLibraryTest(unittest.TestCase):
                 'sets':[12,12,10]} for n in names]
         r=app.data({'day':'2026-12-14','section':'strength','items':items},self.now)
         self.assertEqual(len(r['days']['2026-12-14']['strength']),27)
-        # 旧学习数据仍可写入/保留，不因板块移除报错
-        r=app.data({'day':'2026-12-14','section':'study',
-                    'items':[{'cat':'雅思词汇','kind':'知识点','text':'旧记录'}]},self.now)
-        self.assertEqual(r['days']['2026-12-14']['study'][0]['text'],'旧记录')
         self.assertEqual(len(r['days']['2026-12-14']['strength']),27)
 
 class MetricTest(unittest.TestCase):

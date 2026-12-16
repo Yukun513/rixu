@@ -18,13 +18,14 @@ class Timers(unittest.TestCase):
         r=app.data(stop,datetime(2027,1,1,0,30))
         spans=r['days'][day]['timers']['read']['spans']
         self.assertEqual(spans[0][1]-spans[0][0],3600000)
-        app.data(start,datetime(2027,1,1,4,59))
+        app.data(start,datetime(2027,1,1,5))
         r=app.data(now=datetime(2027,1,1,6))
         t=r['days'][day]['timers']['read']
         self.assertEqual(t['end']-t['spans'][1][0],3600000)
-        self.assertRaises(ValueError,app.data,stop,datetime(2027,1,1,5,59))
+        self.assertRaises(ValueError,app.data,stop,datetime(2027,1,1,6))
         self.assertRaises(ValueError,app.data,dict(day=day,minutes={'read':4},note=''),datetime(2027,1,1,9))
-        app.data(dict(start,day='2027-01-01'),datetime(2027,1,1,5,59))
+        self.assertRaises(ValueError,app.data,dict(start,day='2027-01-01'),datetime(2027,1,1,5,59))
+        app.data(dict(start,day='2027-01-01'),datetime(2027,1,1,6))
     def test_photos(self):
         now=datetime(2026,2,2,12)
         app.data({'stamp':'lunch'},now)

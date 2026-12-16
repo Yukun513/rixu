@@ -11,7 +11,9 @@ class ImportNotionTest(unittest.TestCase):
         app.DB = Path(self.tmp.name)/'test.db'; app.setup()
     def test_import_merge_no_loss(self):
         now = datetime(2026,12,16,12)
-        app.data(dict(day='2026-12-15',section='diet',items=[dict(name='鸡腿饭',kcal=650,protein=42)]),now)
+        with app.closing(app.sqlite3.connect(app.DB)) as db, db:
+            app.merge_import(db, dict(days={'2026-12-15':dict(events={},minutes={},note='',
+                diet=[dict(name='鸡腿饭',kcal=650,protein=42)])}))  # 旧饮食数据经导入保留
         payload = dict(days={'2026-12-15':dict(events={},minutes={},note='导入备注',
             diet=[dict(name='鸡腿饭',kcal=650,protein=42),dict(name='鸡蛋',kcal=80,protein=7)],
             strength=[dict(name='高位下拉',w=64,sets=[12,12])]),
@@ -33,6 +35,6 @@ class ImportNotionTest(unittest.TestCase):
         self.assertFalse(app.NOTION_PATH.match('pages/../../search'))
         self.assertRaises(ValueError, app.notion_call, dict(method='DELETE',path='pages',body=None))
     def test_vault_notion_slot(self):
-        self.assertEqual(app.vault('status',slot='notion'),dict(saved=False,supported=app.os.name=='nt'))
-        self.assertRaises(ValueError, app.vault, 'status', slot='bogus')
+        st=app.vault('status',provider='notion'); self.assertEqual((st['saved'],st['active']),(False,'deepseek'))
+        self.assertRaises((ValueError,KeyError), app.vault, 'status', provider='bogus')
 if __name__=='__main__': unittest.main()

@@ -26,10 +26,10 @@ public class Main extends Activity {
         frame.addView(view);
         setContentView(frame);
         view.getSettings().setJavaScriptEnabled(true);
-        view.getSettings().setDomStorageEnabled(true); // 启用以支持饮食页 localStorage（蛋白质目标）；智谱/DeepSeek 密钥走原生 prefs/Keystore 加密
+        view.getSettings().setDomStorageEnabled(true); // Notion 配置/同步队列存 localStorage；密钥走原生 prefs/Keystore 加密
         view.getSettings().setAllowFileAccess(false);
         view.getSettings().setAllowContentAccess(false);
-        view.getSettings().setBlockNetworkLoads(false); // 饮食拍照 AI 识别需联网调国内模型 API
+        view.getSettings().setBlockNetworkLoads(true);
         view.setWebChromeClient(new WebChromeClient(){
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams args){
                 if(picker!=null) picker.onReceiveValue(null);
@@ -71,8 +71,21 @@ public class Main extends Activity {
             prefs.edit().putBoolean("reviewPrompted",true).apply();
             return !access();
         }
-        private javax.crypto.SecretKey secret(boolean create) throws Exception {return secret(create,"rixu.deepseek");}
-        private javax.crypto.SecretKey secret(boolean create,String alias) throws Exception {
+        private String endpoint(String provider,String model){
+            switch(provider){
+                case "deepseek": if(model.equals("deepseek-flash"))return "https://api.deepseek.com/chat/completions";break;
+                case "zhipu": if(model.equals("glm-4.6v-flash"))return "https://open.bigmodel.cn/api/paas/v4/chat/completions";break;
+                case "google": if(model.equals("gemini-3.1-flash-lite"))return "https://generativelanguage.googleapis.com/v1beta/openai/chat/completions";break;
+                case "openai": if(model.equals("gpt-5.4-mini"))return "https://api.openai.com/v1/chat/completions";break;
+            }
+            throw new IllegalArgumentException();
+        }
+        private String slot(String provider){
+            if(!provider.matches("deepseek|zhipu|google|openai"))throw new IllegalArgumentException();
+            return provider.equals("deepseek")?"mealCipher":provider+"Cipher";
+        }
+        private javax.crypto.SecretKey secret(boolean create,String provider) throws Exception {
+            String alias="rixu."+provider;
             java.security.KeyStore ks=java.security.KeyStore.getInstance("AndroidKeyStore");
             ks.load(null);
             if(!create || ks.containsAlias(alias))
@@ -84,44 +97,47 @@ public class Main extends Activity {
                 .setBlockModes("GCM").setEncryptionPaddings("NoPadding").setKeySize(256).build());
             return g.generateKey();
         }
-        @JavascriptInterface public boolean hasKey(){return prefs.contains("mealCipher");}
-        @JavascriptInterface public boolean setKey(String value){return setCipher("mealCipher","rixu.deepseek",value);}
-        @JavascriptInterface public boolean hasZhipuKey(){return prefs.contains("zhipuCipher");}
-        @JavascriptInterface public boolean setZhipuKey(String value){return setCipher("zhipuCipher","rixu.zhipu",value);}
-        private boolean setCipher(String pref,String alias,String value){
-            if(value.isEmpty())return prefs.edit().remove(pref).commit();
+        @JavascriptInterface public String activeProvider(){return prefs.getString("aiService","deepseek");}
+        @JavascriptInterface public boolean hasProvider(String provider){
+            try{return prefs.contains(slot(provider));}catch(Exception e){return false;}
+        }
+        @JavascriptInterface public boolean updateProvider(String provider,String action,String value){
+            String field;
+            try{field=slot(provider);}catch(Exception e){return false;}
+            if("clear".equals(action))return prefs.edit().remove(field).commit();
+            if("select".equals(action))return hasProvider(provider)&&prefs.edit().putString("aiService",provider).commit();
+            if(!"save".equals(action))return false;
             if(!value.matches("[A-Za-z0-9._-]{8,256}"))return false;
             try{
                 javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true,alias));
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true,provider));
                 String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+
                     Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
-                return prefs.edit().putString(pref,payload).commit();
+                return prefs.edit().putString(field,payload).putString("aiService",provider).commit();
             }catch(Exception e){return false;}
         }
-        private String savedKey() throws Exception {return savedCipher("mealCipher","rixu.deepseek");}
-        private String savedCipher(String pref,String alias) throws Exception {
-            String[] parts=prefs.getString(pref,"").split("[.]");
+        private String savedKey(String provider) throws Exception {
+            String[] parts=prefs.getString(slot(provider),"").split("[.]");
             javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
-            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false,alias),
+            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false,provider),
                 new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
             return new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
         }
 
-        @JavascriptInterface public void analyze(String key,String body,int requestId){
+        @JavascriptInterface public void analyze(String provider,String key,String body,int requestId){
             new Thread(()->{
                 javax.net.ssl.HttpsURLConnection c=null;
                 int status=0;
                 String encoded="";
                 try {
                     byte[] data=body.getBytes("UTF-8");
+                    if(data.length>8000000)throw new IOException();
+                    String url=endpoint(provider,new org.json.JSONObject(body).getString("model"));
                     String token;
-                    try {token=key.isEmpty()?savedKey():key;}
+                    try {token=key.isEmpty()?savedKey(provider):key;}
                     catch(Exception unavailable){status=401;throw unavailable;}
-                    if(!token.matches("[A-Za-z0-9._-]{8,256}") || data.length>8000000 ||
-                        !"deepseek-flash".equals(new org.json.JSONObject(body).getString("model")))
-                        throw new IOException();
-                    c=(javax.net.ssl.HttpsURLConnection)new java.net.URL("https://api.deepseek.com/chat/completions").openConnection();
+                    if(!token.matches("[A-Za-z0-9._-]{8,256}"))throw new IOException();
+                    c=(javax.net.ssl.HttpsURLConnection)new java.net.URL(url).openConnection();
                     c.setInstanceFollowRedirects(false);
                     c.setConnectTimeout(15000);
                     c.setReadTimeout(45000);
@@ -152,6 +168,8 @@ public class Main extends Activity {
                 view.post(()->view.evaluateJavascript(js,null));
             }).start();
         }
+        @JavascriptInterface public String order(){return prefs.getString("sport_order","[]");}
+        @JavascriptInterface public boolean saveOrder(String s){return prefs.edit().putString("sport_order",s).commit();}
         @JavascriptInterface public String plans() {return prefs.getString("plans","{}");}
         @JavascriptInterface public boolean savePlans(String s) {return prefs.edit().putString("plans",s).commit();}
         @JavascriptInterface public String taskId() {return java.util.UUID.randomUUID().toString().replace("-","");}
@@ -177,42 +195,26 @@ public class Main extends Activity {
         @JavascriptInterface public void removePhoto(String id){
             try{file(id).delete();}catch(Exception ignored){}
         }
-
-        @JavascriptInterface public void recognize(String image, String cbId){
-            // 饮食拍照识别：WebView 直连智谱会被 CORS 拦，改原生 HTTPS 转发，结果经回调回页面
-            new Thread(() -> {
-                String out = "{}";
-                try {
-                    JSONObject msg = new JSONObject().put("role", "user").put("content", new JSONArray()
-                        .put(new JSONObject().put("type", "image_url")
-                            .put("image_url", new JSONObject().put("url", image)))
-                        .put(new JSONObject().put("type", "text")
-                            .put("text", "识别图中食物，估算总热量(kcal)和蛋白质(g)。只回复JSON：{\"name\":\"食物名\",\"kcal\":数字,\"protein\":数字}")));
-                    byte[] body = new JSONObject().put("model", "glm-4.6v-flash")
-                        .put("messages", new JSONArray().put(msg)).toString()
-                        .getBytes(StandardCharsets.UTF_8);
-                    HttpURLConnection c = (HttpURLConnection) new URL(
-                        "https://open.bigmodel.cn/api/paas/v4/chat/completions").openConnection();
-                    c.setRequestMethod("POST");
-                    c.setConnectTimeout(15000); c.setReadTimeout(60000);
-                    c.setRequestProperty("Content-Type", "application/json");
-                    c.setRequestProperty("Authorization", "Bearer " + savedCipher("zhipuCipher","rixu.zhipu"));
-                    c.setDoOutput(true);
-                    try (OutputStream os = c.getOutputStream()) { os.write(body); }
-                    InputStream in = c.getResponseCode() < 400 ? c.getInputStream() : c.getErrorStream();
-                    if (in != null) try (ByteArrayOutputStream b = new ByteArrayOutputStream()) {
-                        byte[] buf = new byte[8192]; int n;
-                        while ((n = in.read(buf)) > 0 && b.size() < 1000000) b.write(buf, 0, n);
-                        out = b.toString("UTF-8");
-                    }
-                } catch (Exception ignored) {}
-                String js = "window.__rixuCb&&window.__rixuCb[" + JSONObject.quote(cbId) + "]("
-                    + JSONObject.quote(out) + ")";
-                runOnUiThread(() -> view.evaluateJavascript(js, null));
-            }).start();
+        private boolean setCipher(String pref,String provider,String value){
+            if(value.isEmpty())return prefs.edit().remove(pref).commit();
+            if(!value.matches("[A-Za-z0-9._-]{8,256}"))return false;
+            try{
+                javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+                c.init(javax.crypto.Cipher.ENCRYPT_MODE,secret(true,provider));
+                String payload=Base64.encodeToString(c.getIV(),Base64.NO_WRAP)+"."+
+                    Base64.encodeToString(c.doFinal(value.getBytes("UTF-8")),Base64.NO_WRAP);
+                return prefs.edit().putString(pref,payload).commit();
+            }catch(Exception e){return false;}
+        }
+        private String savedCipher(String pref,String provider) throws Exception {
+            String[] parts=prefs.getString(pref,"").split("[.]");
+            javax.crypto.Cipher c=javax.crypto.Cipher.getInstance("AES/GCM/NoPadding");
+            c.init(javax.crypto.Cipher.DECRYPT_MODE,secret(false,provider),
+                new javax.crypto.spec.GCMParameterSpec(128,Base64.decode(parts[0],Base64.NO_WRAP)));
+            return new String(c.doFinal(Base64.decode(parts[1],Base64.NO_WRAP)),"UTF-8");
         }
         @JavascriptInterface public boolean hasNotionKey(){return prefs.contains("notionCipher");}
-        @JavascriptInterface public boolean setNotionKey(String value){return setCipher("notionCipher","rixu.notion",value);}
+        @JavascriptInterface public boolean setNotionKey(String value){return setCipher("notionCipher","notion",value);}
         @JavascriptInterface public boolean exportData(String json,String name){
             // 导出到系统下载文件夹（MediaStore，无需存储权限）
             try{
@@ -240,7 +242,7 @@ public class Main extends Activity {
                         "https://api.notion.com/v1/"+path).openConnection();
                     c.setRequestMethod(method);
                     c.setConnectTimeout(15000); c.setReadTimeout(30000);
-                    c.setRequestProperty("Authorization","Bearer "+savedCipher("notionCipher","rixu.notion"));
+                    c.setRequestProperty("Authorization","Bearer "+savedCipher("notionCipher","notion"));
                     c.setRequestProperty("Notion-Version","2025-09-03");
                     c.setRequestProperty("Content-Type","application/json");
                     if(!body.isEmpty()){
