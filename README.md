@@ -1,8 +1,10 @@
-# 日序 3.0 · 学习打卡与多服务餐食分析
+# 日序 3.0.1 · 安卓 WebView 兼容修复
 
-[下载安卓 APK](https://github.com/chen20549zero-gif/rixu/raw/refs/heads/main/downloads/Rixu-3.0.apk) · [蒲公英内测页](https://www.pgyer.com/rixu-android-d) · [下载电脑项目](https://github.com/chen20549zero-gif/rixu/archive/refs/heads/main.zip)
+[下载安卓 APK](https://github.com/chen20549zero-gif/rixu/raw/refs/heads/main/downloads/Rixu-3.0.1.apk) · [蒲公英内测页](https://www.pgyer.com/rixu-android-d) · [下载电脑项目](https://github.com/chen20549zero-gif/rixu/archive/refs/heads/main.zip)
 
-APK SHA-256 为 `b54cb334e55c91d985cb7d90985458c98406656c68f1b125be4213f4f892f54f`。
+兼容部分缺少新脚本语法、弹窗和图片懒加载接口的安卓 WebView。若首页仍不能加载，请保留打卡数据并反馈机型、系统版本及首页显示的内核版本。
+
+APK SHA-256 为 `a17a8aa955f4afc6d24cabdc217e9589de8446690e9e383769d7d196f228df93`。
 
 入睡开放时间为 20:00 至次日 05:59，起床为 06:00 至 12:00（含）。每天 06:00 统一换日。凌晨打卡与当晚打卡共用同一记录，每晚一次。三餐全天开放，每餐一次，偏离满分时间每 12 分钟扣 1 分，已打最低 1 分，未打 0 分。
 安卓首次打开会提示开启使用情况访问权限，授权后返回应用即可。可稍后从「规则」重新授权。

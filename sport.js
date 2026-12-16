@@ -34,7 +34,7 @@ const sportPanel=(()=>{
  $('#trainingBack').onclick=back
  $('#trainingClose').onclick=close
  modal.onclose=()=>{
-  root.replaceChildren()
+  root.textContent=''
   if(changed)refreshAfterSport(originalToday)
   refreshDiary()
  }
@@ -54,7 +54,7 @@ const sportPanel=(()=>{
   try{
    db=await api({day:sportDate,section:sec,items})
    changed=true;exDirty=false;toast(msg);render();return true
-  }catch{toast('保存失败，内容已保留，请重试');return false}
+  }catch(err){toast('保存失败，内容已保留，请重试');return false}
   finally{writing=false;root.inert=false}
  }
  const store={
@@ -68,7 +68,7 @@ const sportPanel=(()=>{
      if(!r.ok)throw Error()
     }
     toast('顺序已保存')
-   }catch{toast('未能保存动作顺序')}
+   }catch(err){toast('未能保存动作顺序')}
   }
  }
 
@@ -125,7 +125,7 @@ function initEx(){
   return (ia<0?999:ia)-(ib<0?999:ib)
  })
  exState=lib.map(([name,group,muscle,sub,w,step,reps,icon,bw])=>{
-  let last=lastStrength(name),today=(db.days[day]?.strength||[]).find(x=>(EX_ALIAS[name]||[name]).includes(x.name))
+  let last=lastStrength(name),today=((db.days[day]||{}).strength||[]).find(x=>(EX_ALIAS[name]||[name]).includes(x.name))
   let metric=metricOf(name)
   return {name,group,muscle,sub,step,icon,bw,metric,unit:metric==='time'?'秒':'次',
    valStep:metric==='time'?10:1,
@@ -199,7 +199,7 @@ function sportTabs(){
  return `<div class="sporttabs"><button data-sporttab="anaerobic" class="${sportTab==='anaerobic'?'on':''}">无氧</button><button data-sporttab="cardio" class="${['cardio','badminton'].includes(sportTab)?'on':''}">有氧</button></div>`
 }
 function cardioView(){
- let items=db.days[day]?.cardio||[]
+ let items=(db.days[day]||{}).cardio||[]
  return sportTabs()+'<div class="cardiogrid">'+CARDIO_LIB.map(name=>{
   let it=items.find(x=>x.name===name)
   if(name==='羽毛球')return `<div class="cardiocard bbentry" id="bbEntry" role="button" aria-label="羽毛球专页"><img src="${CARDIO_IMG[name]}" alt="${name}"><b>${name}</b>
@@ -209,11 +209,11 @@ function cardioView(){
   +`<button class="primary" id="archiveCardio">存档</button>`
 }
 function badmintonView(){
- let it=(db.days[day]?.cardio||[]).find(x=>x.name==='羽毛球')||{}
+ let it=((db.days[day]||{}).cardio||[]).find(x=>x.name==='羽毛球')||{}
  let mon=monday(day),mins=0,kcal=0,count=0
- for(let i=0;i<7;i++){let b=(db.days[shift(mon,i)]?.cardio||[]).find(x=>x.name==='羽毛球');if(b){mins+=b.minutes;kcal+=b.kcal||0;count++}}
+ for(let i=0;i<7;i++){let b=((db.days[shift(mon,i)]||{}).cardio||[]).find(x=>x.name==='羽毛球');if(b){mins+=b.minutes;kcal+=b.kcal||0;count++}}
  let card=(icon,label,id,val,max,unit)=>`<div class="bbcard"><div class="bbicon">${icon}</div><div><label for="${id}">${label}</label>
-  <div class="bbnum"><input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" placeholder="0" value="${val??''}"><span>${unit}</span></div></div></div>`
+  <div class="bbnum"><input id="${id}" type="number" inputmode="numeric" min="0" max="${max}" placeholder="0" value="${val==null?'':val}"><span>${unit}</span></div></div></div>`
  let svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`
  return sportTabs()
   +`<div class="bbhead"><img src="${CARDIO_IMG['羽毛球']}" alt=""><h2>羽毛球</h2></div>`
@@ -274,7 +274,7 @@ function bindSport(){
   $('#bbEntry').onclick=()=>navigate('badminton')
   $('#archiveCardio').onclick=()=>{
    let items=all('[data-cardio]').map(el=>({name:el.dataset.cardio,minutes:Math.round(+el.value||0)})).filter(x=>x.minutes>0)
-   let bb=(db.days[day]?.cardio||[]).find(x=>x.name==='羽毛球')
+   let bb=((db.days[day]||{}).cardio||[]).find(x=>x.name==='羽毛球')
    if(bb)items.unshift(bb)
    saveSection('cardio',items,'已存档')
   }
@@ -283,7 +283,7 @@ function bindSport(){
  if(sportTab==='badminton'){
   $('#archiveBadminton').onclick=()=>{
    let num=id=>Math.round(+$(id).value||0)
-   let items=(db.days[day]?.cardio||[]).filter(x=>x.name!=='羽毛球')
+   let items=((db.days[day]||{}).cardio||[]).filter(x=>x.name!=='羽毛球')
    let minutes=num('#bbMinutes')
    if(!minutes&&($('#bbNote').value.trim()||num('#bbKcal')||num('#bbAvgHr')))return toast('请先填写羽毛球运动时长')
    if(minutes>0){
@@ -330,7 +330,7 @@ function bindSport(){
    if(ev.button&&ev.button!==0)return
    cancelAnimationFrame(raf)
    down={x:ev.clientX,y:ev.clientY,pos0:pos,t:performance.now(),moved:false,reorder:false,
-         tile:ev.target.closest?.('[data-tile]'),lastX:ev.clientX,lastT:performance.now()}
+         tile:ev.target.closest('[data-tile]'),lastX:ev.clientX,lastT:performance.now()}
    vel=0
    down.timer=setTimeout(()=>{
     if(down&&!down.moved&&down.tile){
@@ -339,7 +339,7 @@ function bindSport(){
      toast('拖动换位置，松手保存顺序')
     }
    },550)
-   track.setPointerCapture?.(ev.pointerId)
+   track.setPointerCapture&&track.setPointerCapture(ev.pointerId)
   }
   track.onpointermove=ev=>{
    if(!down)return
@@ -389,7 +389,7 @@ function bindSport(){
    let i=tiles.indexOf(d.tile),name=d.tile.dataset.tile
    exIdx=i
    exSel=exSel===name?null:name;render()
-   $('#exDetail')?.scrollIntoView({block:'nearest',behavior:'smooth'})
+   $('#exDetail')&&$('#exDetail').scrollIntoView({block:'nearest',behavior:'smooth'})
   }
   track.onpointerup=up;track.onpointercancel=ev=>{if(down)down.moved=true;up(ev)}
  }
@@ -400,12 +400,12 @@ function bindSport(){
   all('[data-chk]').forEach(el=>el.onclick=()=>{let s=sel.sets[+el.dataset.chk];s.done=!s.done;exDirty=true;render()})
   all('[data-rep]').forEach(el=>el.onclick=()=>{let [j,d]=el.dataset.rep.split(',').map(Number);sel.sets[j].reps=Math.max(sel.valStep,Math.min(sel.metric==='time'?3600:200,sel.sets[j].reps+d*sel.valStep));exDirty=true;render()})
   all('[data-delset]').forEach(el=>el.onclick=()=>{if(sel.sets.length>1){sel.sets.splice(+el.dataset.delset,1);exDirty=true}render()})
-  $('#addSet').onclick=()=>{if(sel.sets.length<12){sel.sets.push({reps:sel.sets.at(-1)?.reps||12,done:false});exDirty=true}render()}
+  $('#addSet').onclick=()=>{if(sel.sets.length<12){sel.sets.push({reps:(sel.sets[sel.sets.length-1]||{}).reps||12,done:false});exDirty=true}render()}
  }
  $('#archiveEx').onclick=async()=>{
   let items=exState.map(e=>({name:e.name,metric:e.metric,w:e.metric==='weight_reps'?e.w:0,sets:e.sets.filter(s=>s.done).map(s=>s.reps)})).filter(x=>x.sets.length)
   if(!items.length){
-    if(!db.days[day]?.strength?.length)return toast('请先勾选已完成的组')
+    if(!((db.days[day]||{}).strength||[]).length)return toast('请先勾选已完成的组')
     if(!confirm('确定清空当天已存档的训练组吗？'))return
    }
   if(await saveSection('strength',items,'本批次已存档')){exState=null;exSel=null;exDirty=false;render()}

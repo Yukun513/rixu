@@ -4,7 +4,7 @@
 <style>
 *{box-sizing:border-box}body{margin:0;background:#f8f8f4;color:#282e2a;font:14px/1.5 "Segoe UI","Microsoft YaHei",sans-serif;--green:#236450;--muted:#737c76}
 button,input,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;border-radius:12px;padding:9px 14px;transition:background .18s,transform .18s}button:enabled:hover{background:#e8eee8}button:active{transform:scale(.96)}button:disabled{opacity:.4;cursor:default}svg{vertical-align:middle}header,.row,nav,.flex,.tag,.icon,.primary,.day{display:flex;align-items:center}.row,header{justify-content:space-between}.flex{gap:10px}header{height:76px;border-bottom:1px solid #e5e7df;padding:0 max(4%,(100% - 1080px)/2);background:#fffefa}strong{font-size:22px;letter-spacing:3px}nav{gap:6px;background:#f1f2ed;padding:4px;border-radius:15px}nav button{padding:8px 22px;color:#68716c;font-weight:600}nav .active{background:white;color:var(--green);box-shadow:0 2px 7px #24392314}
-main{width:min(92%,1080px);margin:28px auto 60px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:1px}h2{font-size:18px}small,.muted{color:var(--muted);font-size:13px}#period{position:relative;font-size:16px;font-weight:600;padding:6px}#picker{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}.card,.strip{background:white;border:1px solid #e5e9e1;border-radius:22px;box-shadow:0 4px 14px #33442804}.strip{display:grid;grid-template-columns:repeat(7,1fr);padding:7px;margin:18px 0;gap:5px}.day{justify-content:center;gap:10px;padding:13px 0;position:relative}.day b{font-size:18px}.day small{color:inherit;font-size:12px}.day.current,.primary,.primary:enabled:hover{background:var(--green);color:white}.day i{position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:#78bc8b}.grid{display:grid;grid-template-columns: .94fr 1.06fr;gap:20px;align-items:stretch}.card{padding:25px 28px;min-width:0;position:relative;overflow:hidden}.overview{background:linear-gradient(155deg,#fffdf6 15%,#f7f6e7 80%);display:flex;flex-direction:column}.tag{font-size:12px;background:#ffffffaa;border:1px solid #e3e4da;border-radius:22px;padding:5px 10px;gap:6px}.tag:before{content:"";width:7px;height:7px;background:#dfa450;border-radius:50%}.saved:before{background:#479779}.score{font-size:52px;line-height:1.25;font-weight:650;letter-spacing:-2px;color:var(--green)}.scoreBox{margin-top:8px}.scoreBox small{font-size:16px}.art{position:absolute;bottom:0;left:0;width:100%;pointer-events:none}.radar{display:block;width:100%;max-height:334px;margin:auto;position:relative;overflow:visible}.slider{display:grid;grid-template-columns:36px 76px 1fr 28px;align-items:center;gap:10px;margin:16px 0;font-weight:600}.icon{width:36px;height:36px;border-radius:12px;justify-content:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,white)}output{text-align:right;font-size:18px;font-variant-numeric:tabular-nums}input[type=range]{appearance:none;width:100%;height:24px;margin:0;background:linear-gradient(to right,var(--c) var(--p),#edf0ec var(--p)) center/100% 6px no-repeat;cursor:pointer;border-radius:18px}input::-webkit-slider-thumb{appearance:none;background:var(--c);border:3px solid white;box-shadow:0 1px 5px #26372b45;width:19px;height:19px;border-radius:50%;transition:transform .16s}input:active::-webkit-slider-thumb{transform:scale(1.18)}textarea,dialog input{display:block;border:1px solid #e3e7e0;background:#fafbf8;padding:11px 13px;border-radius:12px;width:100%;resize:vertical;outline-color:#55947b}textarea{height:62px}.primary{justify-content:center;gap:8px;width:100%;font-weight:bold;font-size:16px;margin-top:16px;padding:13px}.primary:enabled:hover{background:#174f3e;box-shadow:0 4px 12px #1d60422b}.link{color:var(--green);padding:6px 8px;font-size:13px}.pop{animation:enter .32s ease-out}@keyframes enter{from{opacity:0;transform:translateY(6px)}}dialog{border:none;border-radius:22px;width:min(92%,420px);padding:24px;color:inherit}dialog::backdrop{background:#13282155;backdrop-filter:blur(4px)}dialog .flex{margin:9px 0}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#203b32;color:white;padding:11px 22px;border-radius:14px;z-index:5}.trend{margin-top:19px}.bars{display:flex;gap:1%;height:160px;margin-top:20px}.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;padding:0;font-size:12px;gap:4px}.bar i{width:65%;max-width:48px;background:#6ba28b;border-radius:6px 6px 2px 2px;min-height:3px}.bar span{height:20px}.bar:hover i{background:#215b46}.bar:disabled i{background:#b7bcb8}.summary{padding:14px 0 0;color:#526059;line-height:1.9}.track{height:7px;background:#f0f1ed;border-radius:8px}.track div{background:var(--c);height:100%;border-radius:8px}.history{margin-top:18px}.history button{width:100%;border-top:1px solid #eee;border-radius:0;margin-top:10px;text-align:left;overflow-wrap:anywhere}.history p{white-space:pre-wrap}.report{margin-top:18px}
+main{width:92%;max-width:1080px;margin:28px auto 60px}h1,h2,p{margin:0}h1{font-size:28px;letter-spacing:1px}h2{font-size:18px}small,.muted{color:var(--muted);font-size:13px}#period{position:relative;font-size:16px;font-weight:600;padding:6px}#picker{position:absolute;top:0;left:0;right:0;bottom:0;width:100%;height:100%;opacity:0;cursor:pointer}.card,.strip{background:white;border:1px solid #e5e9e1;border-radius:22px;box-shadow:0 4px 14px #33442804}.strip{display:grid;grid-template-columns:repeat(7,1fr);padding:7px;margin:18px 0;gap:5px}.day{justify-content:center;gap:10px;padding:13px 0;position:relative}.day b{font-size:18px}.day small{color:inherit;font-size:12px}.day.current,.primary,.primary:enabled:hover{background:var(--green);color:white}.day i{position:absolute;bottom:5px;width:5px;height:5px;border-radius:50%;background:#78bc8b}.grid{display:grid;grid-template-columns: .94fr 1.06fr;gap:20px;align-items:stretch}.card{padding:25px 28px;min-width:0;position:relative;overflow:hidden}.overview{background:linear-gradient(155deg,#fffdf6 15%,#f7f6e7 80%);display:flex;flex-direction:column}.tag{font-size:12px;background:#ffffffaa;border:1px solid #e3e4da;border-radius:22px;padding:5px 10px;gap:6px}.tag:before{content:"";width:7px;height:7px;background:#dfa450;border-radius:50%}.saved:before{background:#479779}.score{font-size:52px;line-height:1.25;font-weight:650;letter-spacing:-2px;color:var(--green)}.scoreBox{margin-top:8px}.scoreBox small{font-size:16px}.art{position:absolute;bottom:0;left:0;width:100%;pointer-events:none}.radar{display:block;width:100%;max-height:334px;margin:auto;position:relative;overflow:visible}.slider{display:grid;grid-template-columns:36px 76px 1fr 28px;align-items:center;gap:10px;margin:16px 0;font-weight:600}.icon{width:36px;height:36px;border-radius:12px;justify-content:center;color:var(--c);background:color-mix(in srgb,var(--c) 13%,white)}output{text-align:right;font-size:18px;font-variant-numeric:tabular-nums}input[type=range]{appearance:none;width:100%;height:24px;margin:0;background:linear-gradient(to right,var(--c) var(--p),#edf0ec var(--p)) center/100% 6px no-repeat;cursor:pointer;border-radius:18px}input::-webkit-slider-thumb{appearance:none;background:var(--c);border:3px solid white;box-shadow:0 1px 5px #26372b45;width:19px;height:19px;border-radius:50%;transition:transform .16s}input:active::-webkit-slider-thumb{transform:scale(1.18)}textarea,dialog input{display:block;border:1px solid #e3e7e0;background:#fafbf8;padding:11px 13px;border-radius:12px;width:100%;resize:vertical;outline-color:#55947b}textarea{height:62px}.primary{justify-content:center;gap:8px;width:100%;font-weight:bold;font-size:16px;margin-top:16px;padding:13px}.primary:enabled:hover{background:#174f3e;box-shadow:0 4px 12px #1d60422b}.link{color:var(--green);padding:6px 8px;font-size:13px}.pop{animation:enter .32s ease-out}@keyframes enter{from{opacity:0;transform:translateY(6px)}}dialog{border:none;border-radius:22px;width:92%;max-width:420px;padding:24px;color:inherit}dialog::backdrop{background:#13282155;backdrop-filter:blur(4px)}dialog .flex{margin:9px 0}#toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#203b32;color:white;padding:11px 22px;border-radius:14px;z-index:5}.trend{margin-top:19px}.bars{display:flex;gap:1%;height:160px;margin-top:20px}.bar{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;min-width:0;padding:0;font-size:12px;gap:4px}.bar i{width:65%;max-width:48px;background:#6ba28b;border-radius:6px 6px 2px 2px;min-height:3px}.bar span{height:20px}.bar:hover i{background:#215b46}.bar:disabled i{background:#b7bcb8}.summary{padding:14px 0 0;color:#526059;line-height:1.9}.track{height:7px;background:#f0f1ed;border-radius:8px}.track div{background:var(--c);height:100%;border-radius:8px}.history{margin-top:18px}.history button{width:100%;border-top:1px solid #eee;border-radius:0;margin-top:10px;text-align:left;overflow-wrap:anywhere}.history p{white-space:pre-wrap}.report{margin-top:18px}
 @media(max-width:800px){.grid{grid-template-columns:1fr}.card{padding:19px}.radar{max-height:280px}.overview{min-height:340px}.score{font-size:36px}nav button{padding:7px 11px}header{height:66px}main{margin-top:18px}.day{flex-direction:column;gap:0;padding:6px 0 10px}.slider{grid-template-columns:34px 65px 1fr 25px;gap:7px;font-size:13px}.slider label{overflow-wrap:anywhere}.art{max-height:120px}h1{font-size:21px}#period{font-size:14px}.dates{gap:0}.dates button,header>button{padding:7px}strong{font-size:18px}.brand{gap:4px}.strip{gap:1px}.month .bar{font-size:10px}.month .bar b{display:none}.month .bar:nth-child(even) span{visibility:hidden}.month{gap:0}.trend{padding:15px}.title{flex-wrap:wrap;gap:6px}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 @media(max-width:500px){header{white-space:nowrap}#config{font-size:0;gap:0}nav{gap:1px}nav button{padding:7px 9px;font-size:13px}#toast{width:max-content;max-width:90%}.brand svg{width:28px}.brand strong{letter-spacing:0}.radar{max-height:255px}}.slider label{overflow-wrap:anywhere}.entry{padding:21px 25px}.pairs{display:grid;grid-template-columns:repeat(2,1fr);gap:9px;margin-top:11px}.three{grid-template-columns:repeat(3,1fr);margin-top:9px}.stamp{border:1px solid #c8dbce;background:#e7f4eb;color:#1a6347;padding:8px 2px;transition:.2s}.stamp:enabled:hover{background:#d4ebdd;transform:translateY(-2px)}.stamp small,.duration small{display:block;font-size:12px;font-weight:400;margin-top:2px}.stamp:disabled{background:#f7f8f6;color:#687069;opacity:1;border-color:#eeefeb}.stamp.done{background:#fdf5e1;color:#955f22;border-color:#f4e5c1}.help{font-size:12px;color:#727b73;margin-top:9px}.head{border-top:1px solid #edf0eb;margin:14px 0 8px;padding-top:14px}.duration{display:grid;grid-template-columns:36px 1fr 100px 40px;align-items:center;gap:10px;padding:6px 0}.duration label{font-weight:600}.unit{background:#f7f8f5;border:1px solid #e6eae4;border-radius:10px;display:flex;align-items:center;justify-content:center;color:#788378;font-size:12px}.unit input{appearance:textfield;width:68%;background:none;font:600 16px/1.6 "Segoe UI",sans-serif;padding:5px 0;text-align:center;border:0;color:#294f40;outline-color:#83b49e}.unit input::-webkit-inner-spin-button{appearance:none}.duration output{font-weight:600;color:var(--c)}.entry textarea{height:48px;margin-top:10px}.entry .primary{margin-top:11px;padding:11px}.radar{max-height:365px}footer{color:#567260;text-align:center;padding:24px 4px 6px;display:flex;justify-content:center;gap:10px;align-items:center}footer span{color:#bf913e}dialog{max-height:85vh;line-height:1.8}dialog p{font-size:13px;color:#56635c;margin:5px 0 14px}#device{padding:12px;background:#f2f7ef;border-radius:14px;margin:10px 0 18px}#device p{margin-bottom:0}main{margin-bottom:24px}
@@ -16,7 +16,7 @@ main{width:min(92%,1080px);margin:28px auto 60px}h1,h2,p{margin:0}h1{font-size:2
 .run,.history button.run{border:none;border-radius:10px;cursor:pointer;font-weight:600;background:#e6f2eb;color:#145b46;font-size:14px;padding:8px 12px;margin:0;width:auto;white-space:nowrap;text-align:center}
 .run.stop{color:#a34834;background:#fff0e8}.run:enabled:hover{background:#d2e8db}
 #memo{padding:22px}#memo textarea{height:106px;margin:12px 0}#memo img{width:100%;max-height:28vh;object-fit:contain;border-radius:12px;margin-bottom:12px}#memo small{display:block;margin:10px 0}#memo #pick{display:none}#warning,#removeMemo{color:#a34834;font-size:14px}
-#viewer{width:min(95vw,760px);padding:14px}#big{width:100%;max-height:65vh;object-fit:contain}#legend,.caption p{overflow-wrap:anywhere;white-space:pre-wrap}
+#viewer{width:95vw;max-width:760px;padding:14px}#big{width:100%;max-height:65vh;object-fit:contain}#legend,.caption p{overflow-wrap:anywhere;white-space:pre-wrap}
 .filters{display:flex;gap:8px;margin:14px 0;flex-wrap:wrap}select,.filters input{background:#f6f8f4;border:1px solid #dae3dc;border-radius:10px;padding:10px;color:inherit;font:inherit;min-width:0}.filters input{flex:1;min-width:150px}
 #album{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(310px,100%),1fr));gap:10px;margin-top:12px}
 article{display:flex;gap:12px;border:1px solid #e4e9e1;padding:12px;border-radius:14px;align-items:flex-start;min-width:0}.history article button{width:auto;margin:0;border:0;padding:3px 8px 0 0}.history article .thumb{padding:0;flex-shrink:0}.thumb img{width:94px;height:104px;object-fit:cover;border-radius:10px;display:block}.caption{min-width:0}.caption small{display:block}.caption p{margin:6px 0;line-height:1.6}.history .help{font-size:14px}
@@ -71,6 +71,12 @@ article{display:flex;gap:12px;border:1px solid #e4e9e1;padding:12px;border-radiu
 #forgetKey{color:#a2432b}
 #mealProvider{overflow-wrap:anywhere;color:var(--green);font-size:13px}
 #changeProvider{flex-shrink:0}
+dialog:not([open]){display:none}
+dialog.compatDialog[open]{display:block;position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);margin:0;overflow:auto;z-index:2001;box-shadow:0 0 0 200vmax rgba(19,40,33,.42);background:#fff}
+#training.compatDialog[open]{animation:none}
+body.locked{overflow:hidden}
+#compatScreen{position:fixed;top:0;left:0;bottom:0;right:0;z-index:2000}
+@supports not (width:min(100%,420px)){#album{grid-template-columns:1fr}.flex>*+*{margin-left:6px}}
 </style>
 <link rel="stylesheet" href="sport.css">
 <header><div class="flex brand"><svg width="34" height="34" viewBox="0 0 36 36"><rect width="36" height="36" rx="11" fill="#205e49"/><circle cx="18" cy="16" r="8" fill="#f9cd71"/><path d="M5 18 Q14 16 20 21 T31 19V29H5" fill="#205e49"/><path d="M6 18 Q13 17 20 21 T30 19 M8 24 Q15 23 22 27" stroke="#fffce0" fill="none" stroke-width="2" stroke-linecap="round"/></svg><strong>日序</strong></div>
@@ -117,12 +123,60 @@ article{display:flex;gap:12px;border:1px solid #e4e9e1;padding:12px;border-radiu
 <dialog id="training" aria-labelledby="trainingTitle">
 <div id="trainingHead"><button id="trainingBack">‹ 返回</button><div><h2 id="trainingTitle">运动记录</h2><small id="trainingDate"></small></div><button id="trainingClose">关闭</button></div>
 <div id="trainingNotice" role="status" hidden></div><div id="workoutBody"></div></dialog>
+<script>
+(function(){
+ setTimeout(function(){
+  var view=document.getElementById('view')
+  if(!view.firstElementChild){
+   var info=document.createElement('p'),engine=navigator.userAgent.match(/Chrome\/[0-9.]+/)
+   info.className='card'
+   info.textContent='首页未能加载，请重启应用或检查系统 WebView 更新。请勿清除数据。日序 3.0.1 · '+(engine?engine[0]:'未知内核')
+   view.appendChild(info)
+  }
+ },5000)
+ var stack=[],screen=document.createElement('div')
+ screen.id='compatScreen'
+ var dialogs=document.querySelectorAll('dialog')
+ for(var i=0;i<dialogs.length;i++){
+  var dialog=dialogs[i]
+  if(typeof dialog.showModal==='function'&&typeof dialog.close==='function')continue
+  dialog.classList.add('compatDialog')
+  if(!('open' in dialog))Object.defineProperty(dialog,'open',{get:function(){return this.hasAttribute('open')}})
+  dialog.showModal=function(){
+   if(this.open)return
+   if(stack.length)stack[stack.length-1].style.zIndex='1999'
+   stack.push(this)
+   document.body.appendChild(screen)
+   document.body.classList.add('locked')
+   this.style.zIndex='2001'
+   this.setAttribute('open','')
+   this.setAttribute('aria-modal','true')
+   this.scrollTop=0
+  }
+  dialog.close=function(){
+   if(!this.open)return
+   this.removeAttribute('open')
+   stack.splice(stack.indexOf(this),1)
+   if(stack.length)stack[stack.length-1].style.zIndex='2001'
+   else{screen.remove();document.body.classList.remove('locked')}
+   if(typeof this.onclose==='function')this.onclose()
+  }
+ }
+ document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&stack.length){
+   var d=stack[stack.length-1]
+   if(d.oncancel)d.oncancel(e)
+   if(!e.defaultPrevented)d.close()
+  }
+ })
+})()
+</script>
 <script src="sport.js"></script>
 <div id="toast" hidden></div>
 <script>
 const $=s=>document.querySelector(s),all=s=>[...document.querySelectorAll(s)]
 let db,day,mode=0,dirty=false,timer,writing=false
-const fmt=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),pad=n=>String(n).padStart(2,'0'),date=s=>new Date(s+'T12:00:00'),shift=(s,n)=>{let d=date(s);d.setDate(d.getDate()+n);return fmt(d)},monday=s=>shift(s,-((date(s).getDay()+6)%7)),month=(s,n)=>fmt(new Date(date(s).getFullYear(),date(s).getMonth()+n,1)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length,mean=o=>avg(Object.values(o.scores)),esc=s=>s.replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const fmt=d=>[d.getFullYear(),pad(d.getMonth()+1),pad(d.getDate())].join('-'),pad=n=>String(n).padStart(2,'0'),date=s=>new Date(s+'T12:00:00'),shift=(s,n)=>{let d=date(s);d.setDate(d.getDate()+n);return fmt(d)},monday=s=>shift(s,-((date(s).getDay()+6)%7)),month=(s,n)=>fmt(new Date(date(s).getFullYear(),date(s).getMonth()+n,1)),avg=a=>a.reduce((x,y)=>x+y,0)/a.length,mean=o=>avg(Object.values(o.scores)),esc=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')
 function toast(t){clearTimeout(timer);$('#toast').textContent=t;$('#toast').hidden=false;timer=setTimeout(()=>$('#toast').hidden=true,2600)}
 const mobile=!!window.Rixu
 const names6=['早睡','早起','运动','娱乐','学习','按时吃饭']
@@ -143,9 +197,9 @@ function liveScore(k,event){
 const titles={sleep:'入睡',wake:'起床',breakfast:'早餐',lunch:'午餐',dinner:'晚餐',sport:'运动',read:'学习',play:'娱乐'}
 function timerDay(d=current()){return d.getHours()<6?shift(fmt(d),-1):fmt(d)}
 function cutoff(day){return new Date(shift(day,1)+'T06:00:00').getTime()}
-function running(t,now=+current()){return t&&now<t.end&&t.spans[t.spans.length-1]?.[1]===null}
+function running(t,now=+current()){return t&&now<t.end&&(t.spans[t.spans.length-1]||[])[1]===null}
 function elapsed(t,now=+current()){
- return t.spans.reduce((n,[a,b])=>n+Math.max(0,Math.min(b??now,t.end)-a),0)
+ return t.spans.reduce((n,[a,b])=>n+Math.max(0,Math.min(b==null?now:b,t.end)-a),0)
 }
 function hms(ms){let s=Math.floor(ms/1000);return [Math.floor(s/3600),Math.floor(s/60)%60,s%60].map(pad).join(':')}
 function timing(o,now=+current()){
@@ -199,7 +253,7 @@ function phoneUpdate(row,p,d){
   }
   if(!item.text&&!item.photo)items.splice(items.indexOf(item),1)
  }else{
-  if(Object.keys(p.minutes).some(k=>row.timers?.[k])||row.memories?.some(m=>m.key in row.minutes&&!(m.key in p.minutes)))throw Error()
+  if(Object.keys(p.minutes).some(k=>(row.timers||{})[k])||(row.memories||[]).some(m=>m.key in row.minutes&&!(m.key in p.minutes)))throw Error()
   row.minutes=p.minutes;row.note=p.note
  }
 }
@@ -212,21 +266,21 @@ function refreshAfterSport(originalToday){
  render();restoreDraft(draft)
 }
 function timeRow(row,key,i,title,hint,scores){
- let t=row.timers?.[key],allowed=day===timerDay(),on=running(t),pending=t&&+current()<t.end
+ let t=(row.timers||{})[key],allowed=day===timerDay(),on=running(t),pending=t&&+current()<t.end
  return `<div class="duration" style="--c:${colors[i]}">${icon(title)}<div><span class="trainingLink"><label for="${key}">${title}</label>${key==='sport'?'<button id="sportOpen" type="button" aria-label="打开运动记录">详情 ›</button>':''}</span><small>${t?(pending?'次日 06:00 结算':'已结算')+' · '+t.spans.length+' 段':hint}</small></div>
- ${t?`<b class="watch" data-watch="${key}">${hms(elapsed(t))}</b>`:`<div class="unit"><input type="number" inputmode="numeric" min="0" max="1440" placeholder="—" id="${key}" value="${row.minutes[key]??''}"> 分</div>`}
+ ${t?`<b class="watch" data-watch="${key}">${hms(elapsed(t))}</b>`:`<div class="unit"><input type="number" inputmode="numeric" min="0" max="1440" placeholder="—" id="${key}" value="${row.minutes[key]==null?'':row.minutes[key]}"> 分</div>`}
  ${allowed?`<button class="run ${on?'stop':''}" data-start="${key}">${on?'停止':t?'继续':'计时'}</button>`:'<span></span>'}
  <output>${pending?'待定':scores[title]}</output></div>`
 }
 function ticker(){
  if(!db)return
- let now=current(),active=timerDay(now),timers=db.days[active]?.timers||{}
+ let now=current(),active=timerDay(now),timers=(db.days[active]||{}).timers||{}
  const live=$('#live'),minute=Math.floor(+now/60000)
  if(live&&live.dataset.minute!==String(minute)&&!writing){
   live.dataset.minute=minute
   live.innerHTML=liveButtons()
  }
- all('[data-watch]').forEach(b=>{let t=db.days[day]?.timers?.[b.dataset.watch];if(t)b.textContent=hms(elapsed(t,+now))})
+ all('[data-watch]').forEach(b=>{let t=((db.days[day]||{}).timers||{})[b.dataset.watch];if(t)b.textContent=hms(elapsed(t,+now))})
  let working=Object.keys(timers).filter(k=>running(timers[k],+now))
  let notice=$('#ongoing')
  if(notice){
@@ -242,14 +296,14 @@ function ticker(){
 }
 async function changeTimer(key){
  if(writing)return
- let t=db.days[day]?.timers?.[key],action=running(t)?'stop':'start'
- let value=$('#'+key)?.value
- if(!t&&(value||db.days[day]?.minutes?.[key]!=null)&&!confirm('改用计时会替换这项的手填分钟数。当天多段计时会累计，次日 06:00 结算。继续吗？'))return
+ let t=((db.days[day]||{}).timers||{})[key],action=running(t)?'stop':'start'
+ let value=($('#'+key)||{}).value
+ if(!t&&(value||((db.days[day]||{}).minutes||{})[key]!=null)&&!confirm('改用计时会替换这项的手填分钟数。当天多段计时会累计，次日 06:00 结算。继续吗？'))return
  let draft=keepDraft();writing=true
  try{
   db=await api({day,timer:action,key});render();restoreDraft(draft)
   toast(action==='start'?titles[key]+'开始计时':'本段已保存，次日 06:00 结算')
- }catch{toast('计时状态已变化，请刷新后重试')}
+ }catch(err){toast('计时状态已变化，请刷新后重试')}
  finally{writing=false}
 }
 let rolloverDraft=null
@@ -266,25 +320,32 @@ setInterval(ticker,1000)
 
 const memo=$('#memo'),viewer=$('#viewer')
 let editing=null,photo=null,processing=false
+function imageReady(img){
+ if(img.decode)return img.decode()
+ return new Promise((resolve,reject)=>{
+  if(img.complete)return img.naturalWidth?resolve():reject()
+  img.onload=resolve;img.onerror=reject
+ })
+}
 function src(id){return mobile?'data:image/jpeg;base64,'+Rixu.photo(id):'/photo/'+id}
-const observer=new IntersectionObserver(entries=>{
+const observer=typeof IntersectionObserver==="function"?new IntersectionObserver(entries=>{
  for(let {isIntersecting,target} of entries)if(isIntersecting){
   target.src=src(target.dataset.photo);observer.unobserve(target)
  }
-},{rootMargin:'160px'})
+},{rootMargin:'160px'}):{observe(img){img.src=src(img.dataset.photo)},unobserve(){},disconnect(){}}
 function spanLabel(t,index,d){
  let [a,b]=t.spans[index]
  function label(ms){
   let v=new Date(ms);return (fmt(v)===d?'':'次日 ')+clock(v.getHours()*60+v.getMinutes())
  }
- return label(a)+' – '+(b==null&&+current()<t.end?'计时中':label(b??t.end))
+ return label(a)+' – '+(b==null&&+current()<t.end?'计时中':label(b==null?t.end:b))
 }
 function segmentPicker(){
- let t=db.days[editing.d].timers?.[$('#item').value],sel=$('#segment')
+ let t=(db.days[editing.d].timers||{})[$('#item').value],sel=$('#segment')
  sel.hidden=!t
  if(!t)return
  sel.innerHTML='<option value="">全天累计</option>'+t.spans.map((v,i)=>'<option value="'+i+'">第 '+(i+1)+' 段 · '+spanLabel(t,i,editing.d)+'</option>').join('')
- sel.value=editing.id?(editing.segment??''):t.spans.length-1
+ sel.value=editing.id?(editing.segment==null?'':editing.segment):t.spans.length-1
 }
 $('#item').onchange=segmentPicker
 function entries(days){
@@ -293,7 +354,7 @@ function entries(days){
   let row=db.days[d]
   if(!row)continue
   for(let item of [...row.memories||[]].reverse()){
-   let k=item.key,stamp=row.events[k],t=row.timers?.[k]
+   let k=item.key,stamp=row.events[k],t=(row.timers||{})[k]
    let sub=stamp?clock(stamp.t):t?hms(elapsed(t))+' 计时':row.minutes[k]+' 分钟'
    if(t&&item.segment!=null&&t.spans[item.segment])sub=spanLabel(t,item.segment,d)
    list.push({...item,d,sub})
@@ -330,19 +391,19 @@ function gallery(days,daily=false){
 }
 function openMemo(k,m){
  if(writing||processing)return
- let d=m?.d||day,row=db.days[d]||blank()
- let keys=Object.keys(titles).filter(key=>row.events[key]||key in row.minutes||row.timers?.[key])
+ let d=(m&&m.d)||day,row=db.days[d]||blank()
+ let keys=Object.keys(titles).filter(key=>row.events[key]||key in row.minutes||(row.timers||{})[key])
  if(!keys.length)return toast('请先完成一次打卡或保存时长')
  editing=m||{d,id:null};photo=null
  $('#item').innerHTML=keys.map(key=>`<option value="${key}">${titles[key]}</option>`).join('')
  $('#item').disabled=!!m
  if(k)$('#item').value=k
  segmentPicker()
- $('#caption').value=m?.text||''
+ $('#caption').value=(m&&m.text)||''
  $('#memdate').textContent=d
  $('#pick').value='';$('#warning').textContent=''
  $('#removeMemo').hidden=!m
- preview(m?.photo?src(m.photo):'')
+ preview(m&&m.photo?src(m.photo):'')
  memo.showModal()
 }
 function preview(url){
@@ -354,7 +415,7 @@ $('#pick').onchange=async e=>{
  let url=URL.createObjectURL(f)
  processing=true;$('#warning').textContent='正在处理照片…'
  try{
-  let img=new Image();img.src=url;await img.decode()
+  let img=new Image();img.src=url;await imageReady(img)
   let c=document.createElement('canvas'),scale=Math.min(1,1440/Math.max(img.width,img.height))
   c.width=Math.max(1,Math.round(img.width*scale));c.height=Math.max(1,Math.round(img.height*scale))
   let ctx=c.getContext('2d');ctx.fillStyle='#fff';ctx.fillRect(0,0,c.width,c.height);ctx.drawImage(img,0,0,c.width,c.height)
@@ -362,7 +423,7 @@ $('#pick').onchange=async e=>{
   if(jpg.length>2350000)jpg=c.toDataURL('image/jpeg',.62)
   if(!jpg.startsWith('data:image/jpeg;base64,')||jpg.length>2350000)throw Error()
   photo=jpg.split(',')[1];preview(jpg);$('#warning').textContent=''
- }catch{$('#warning').textContent='未能读取，请换一张 JPG 或 PNG 照片。'}
+ }catch(err){$('#warning').textContent='未能读取，请换一张 JPG 或 PNG 照片。'}
  finally{URL.revokeObjectURL(url);processing=false;e.target.value=''}
 }
 $('#removePic').onclick=()=>{photo='';preview('')}
@@ -378,7 +439,7 @@ async function saveMemo(remove=false){
  let draft=keepDraft();writing=true
  try{
   db=await api(p);memo.close();render();restoreDraft(draft);toast(remove?'已删除图文':'图文已保存到本机')
- }catch{$('#warning').textContent='保存失败，请检查剩余空间或换一张图片。'}
+ }catch(err){$('#warning').textContent='保存失败，请检查剩余空间或换一张图片。'}
  finally{writing=false}
 }
 $('#saveMemo').onclick=()=>saveMemo()
@@ -478,7 +539,7 @@ async function saveTask(p){
   db=await api({...p,day})
   if(['edit','add'].includes(p.task)||p.task==='delete'&&editingTask===p.id)resetTask()
   drawPlan()
- }catch{drawPlan();toast('保存失败，请检查本机服务或剩余空间')}
+ }catch(err){drawPlan();toast('保存失败，请检查本机服务或剩余空间')}
  finally{writing=false;$('#planner').inert=false}
  if(p.task==='add')$('#taskText').focus()
 }
@@ -487,7 +548,7 @@ async function saveTask(p){
 function phoneData(p){
  const plans=JSON.parse(Rixu.plans())
  let days=JSON.parse(Rixu.read()),d=current(),today=timerDay(d),saved=null,updated=false
- for(const t of Object.values(days[today]?.timers||{})){
+ for(const t of Object.values((days[today]||{}).timers||{})){
   if(t.end===cutoff(today)-60000){t.end+=60000;updated=true}
  }
  for(let row of Object.values(days)){
@@ -497,7 +558,7 @@ function phoneData(p){
    if(state!==s.state){s.state=state;updated=true}
   }else if(s&&s.state==='pending'){s.state='unknown';updated=true}
  }
- if(p?.task){phoneTask(plans,p,today);saved=p.day}
+ if(p&&p.task){phoneTask(plans,p,today);saved=p.day}
  else if(p){
   let k=p.stamp
   saved=k?target(k,d):p.day
@@ -509,11 +570,11 @@ function phoneData(p){
   }else phoneUpdate(row,p,d)
  }
  if(((p&&!p.task)||updated)&&!Rixu.save(JSON.stringify(days))){
-  if(p?.added)Rixu.removePhoto(p.added)
+  if(p&&p.added)Rixu.removePhoto(p.added)
   throw Error()
  }
- if(p?.discard)Rixu.removePhoto(p.discard)
- return {today,days,saved,plans,order:JSON.parse(Rixu.order?.()||'[]')}
+ if(p&&p.discard)Rixu.removePhoto(p.discard)
+ return {today,days,saved,plans,order:JSON.parse((Rixu.order&&Rixu.order())||'[]')}
 }
 async function api(p){
  let result
@@ -526,14 +587,16 @@ async function api(p){
  for(let row of Object.values(result.days)){
   if(!row.legacy)row.scores=calc(row)
   else if('阅读' in row.scores&&!('学习' in row.scores)){
-   row.scores=Object.fromEntries(Object.entries(row.scores).map(([k,v])=>[k==='阅读'?'学习':k,v]))
+   const renamed=Object.create(null)
+   for(const [k,v] of Object.entries(row.scores))renamed[k==='阅读'?'学习':k]=v
+   row.scores=renamed
   }
  }
  result.first=Object.keys(result.days).filter(k=>!result.days[k].legacy).sort()[0]
  return result
 }
 function safe(){return !writing&&(!dirty||confirm(mode===3?'待办还没有保存，确定放弃输入吗？':'还有未保存的时长或随笔，确定放弃修改吗？'))}
-window.onbeforeunload=e=>{if(dirty||rolloverDraft||sportPanel.dirty){e.preventDefault();e.returnValue=true}}
+window.onbeforeunload=e=>{if(dirty||rolloverDraft||(typeof sportPanel!=='undefined'&&sportPanel.dirty)){e.preventDefault();e.returnValue=true}}
 function go(d,m=mode){if(!safe())return;mode=m;day=d>db.today?db.today:d;render()}
 all('nav button').forEach((b,i)=>b.onclick=()=>go(day,+b.dataset.tab))
 $('#now').onclick=()=>go(db.today)
@@ -567,8 +630,8 @@ function render(){
  $('h1').textContent=mode?['','自律周报','自律月报','每日规划'][mode]:day===db.today?'今日打卡':'每日打卡'
  all('nav button').forEach((b,i)=>b.classList.toggle('active',mode===+b.dataset.tab))
  $('#now').textContent=['今天','本周','本月','今天'][mode]
- $('#period').innerHTML=(mode===1?start.replaceAll('-','.')+' – '+end.slice(start.slice(0,4)===end.slice(0,4)?5:0).replaceAll('-','.'):day.slice(0,4)+'年'+Number(day.slice(5,7))+'月'+(mode?'':Number(day.slice(-2))+'日'))+`<input id="picker" type="date" aria-label="选择日期" value="${day}" min="1900-01-01" max="${db.today}">`
- $('#picker').onclick=e=>e.target.showPicker?.()
+ $('#period').innerHTML=(mode===1?start.replace(/-/g,'.')+' – '+end.slice(start.slice(0,4)===end.slice(0,4)?5:0).replace(/-/g,'.'):day.slice(0,4)+'年'+Number(day.slice(5,7))+'月'+(mode?'':Number(day.slice(-2))+'日'))+`<input id="picker" type="date" aria-label="选择日期" value="${day}" min="1900-01-01" max="${db.today}">`
+ $('#picker').onclick=e=>e.target.showPicker&&e.target.showPicker()
  $('#picker').onchange=e=>{let d=e.target.value;if(d>='1900-01-01'&&d<=db.today)go(d);e.target.value=day}
  if(mode===3)planning();else if(mode)report(start,end);else daily(start)
  ticker()
@@ -578,11 +641,11 @@ function liveButtons(){
  let d=current()
  function button(k){
   let [, ,label,a,b]=slots[k],dest=target(k,d),recordDay=day
-  let s=db.days[recordDay]?.events?.[k],allowed=dest===recordDay&&!s
+  let s=((db.days[recordDay]||{}).events||{})[k],allowed=dest===recordDay&&!s
   let hint=s?clock(s.t)+' · '+liveScore(k,s)+'分':a?clock(a)+'–'+clock(b):k==='sleep'?'20:00–05:59':'06:00–12:00'
   return `<button class="stamp ${s?'done':''}" data-stamp="${k}" ${allowed?'':'disabled'} title="${label}"><b>${s?'✓ ':allowed?'＋ ':''}${label}</b><small>${hint}</small></button>`
  }
- let s=db.days[day]?.events?.sleep,tip=({invalid:'连续亮屏满 5 分钟，入睡打卡无效。',unknown:'亮屏记录无法核实，暂计 0 分。',valid:'亮屏复核已通过。',pending:'入睡复核中，暂计 0 分。请及时锁屏。',desktop:'电脑端仅按时间计分，未核验手机亮屏。'})[s?.state]
+ let s=((db.days[day]||{}).events||{}).sleep,tip=({invalid:'连续亮屏满 5 分钟，入睡打卡无效。',unknown:'亮屏记录无法核实，暂计 0 分。',valid:'亮屏复核已通过。',pending:'入睡复核中，暂计 0 分。请及时锁屏。',desktop:'电脑端仅按时间计分，未核验手机亮屏。'})[s&&s.state]
  return `<div class="row"><h2>实时打卡</h2><small id="time">${day===db.today?clock(d.getHours()*60+d.getMinutes()):day}</small></div>
  <div class="pairs">${button('sleep')}${button('wake')}</div>
  <div class="pairs three">${meals.map(button).join('')}</div>
@@ -619,7 +682,7 @@ function daily(start){
   dirty=true;$('.tag').textContent='待保存'
   let p=draft();if(!p)return
   let next=calc({...row,...p}),v=Object.values(next)
-  all('output').forEach((o,i)=>o.value=row.timers?.[durations[i][0]]?.end>+current()?'待定':next[durations[i][2]])
+  all('output').forEach((o,i)=>o.value=((row.timers||{})[durations[i][0]]||{}).end>+current()?'待定':next[durations[i][2]])
   $('.score').textContent=avg(v).toFixed(1);plot(v)
  }
  async function submit(k){
@@ -627,7 +690,7 @@ function daily(start){
   if(k==='sleep'&&mobile&&!Rixu.access())return $('#usage').showModal()
   let p=k?null:draft()
   if(!k&&!p)return
-  if(!k&&row.memories?.some(m=>m.key in row.minutes&&!(m.key in p.minutes)))return toast('该项目已有图文，请保留时长或先删除图文')
+  if(!k&&(row.memories||[]).some(m=>m.key in row.minutes&&!(m.key in p.minutes)))return toast('该项目已有图文，请保留时长或先删除图文')
   writing=true;$('.entry').inert=true
   try{
    let keep=k&&keepDraft()
@@ -635,13 +698,13 @@ function daily(start){
    render();restoreDraft(keep)
    toast(k?slots[k][2]+'已记录'+(keep?'，时长仍需保存':''):'已保存')
      if(k&&k!=='sleep')openAfterStamp(k)
-  }catch{toast('未能保存，请检查时段、重复打卡或本地服务')}
+  }catch(err){toast('未能保存，请检查时段、重复打卡或本地服务')}
   finally{writing=false;$('.entry').inert=false}
  }
  $('#live').onclick=e=>{let b=e.target.closest('[data-stamp]');if(b&&!b.disabled)submit(b.dataset.stamp)}
  $('#save').onclick=()=>submit()
- $('#sportOpen').onclick=sportPanel.open
- if(rolloverDraft?.day===day){let previous=rolloverDraft;rolloverDraft=null;restoreDraft(previous)}
+ $('#sportOpen').onclick=()=>typeof sportPanel!=='undefined'?sportPanel.open():toast('运动组件加载失败，请重新启动日序')
+ if(rolloverDraft&&rolloverDraft.day===day){let previous=rolloverDraft;rolloverDraft=null;restoreDraft(previous)}
 }
 function openAfterStamp(k){
  let area=$('#live .help')
@@ -650,8 +713,8 @@ function openAfterStamp(k){
 }
 function report(start,end){
  let days=[];for(let d=start;d<=end;d=shift(d,1))days.push(d)
- let done=days.filter(d=>db.days[d]),records=days.filter(d=>db.days[d]||(db.first&&d>=db.first&&d<=db.today)).map(d=>db.days[d]||{scores:calc(blank())}),names=[...new Set(records.flatMap(o=>Object.keys(o.scores)))],scores=names.map(n=>avg(records.map(o=>o.scores[n]).filter(Number.isFinite))),rank=names.map((n,i)=>({n,v:scores[i],i})).sort((a,b)=>b.v-a.v)
- let best=rank[0],low=rank.at(-1),num=records.length
+ let done=days.filter(d=>db.days[d]),records=days.filter(d=>db.days[d]||(db.first&&d>=db.first&&d<=db.today)).map(d=>db.days[d]||{scores:calc(blank())}),names=[...new Set([].concat(...records.map(o=>Object.keys(o.scores))))],scores=names.map(n=>avg(records.map(o=>o.scores[n]).filter(Number.isFinite))),rank=names.map((n,i)=>({n,v:scores[i],i})).sort((a,b)=>b.v-a.v)
+ let best=rank[0],low=rank[rank.length-1],num=records.length
  $('#view').innerHTML=`<div class="grid report">${panel('日均综合评分',`有记录 ${done.length} / ${days.length} 天`,num?avg(records.map(mean)).toFixed(1):'—',num&&names.length<=8?radar(names,scores.map(x=>x.toFixed(1))):'<p class="summary">'+(num?'本期维度超过 8 项，详见各项均分。':'这段时间还没有打卡记录。')+'</p>',!!num)}
  <div class="card"><div class="row"><h2>各项均分</h2><small>开始记录后，漏打计 0 分</small></div>
  ${rank.map(({n,i,v})=>`<div class="slider" style="--c:${colors[i%8]}">${icon(n)}<label>${esc(n)}</label><div class="track"><div style="width:${v*10}%"></div></div><output>${v.toFixed(1)}</output></div>`).join('')}
@@ -661,7 +724,7 @@ function report(start,end){
  $('#view').insertAdjacentHTML('beforeend','<div class="card history" id="memories"></div>')
  $('#memories').insertAdjacentHTML('beforebegin',energyView(days))
  gallery(days)
- if(records.some(r=>Object.values(r.timers||{}).some(t=>t.end>+current())))$('.summary')?.insertAdjacentHTML('beforeend','<br>计时项目将在次日 06:00 结算，结算前暂计 0 分。')
+ if(records.some(r=>Object.values(r.timers||{}).some(t=>t.end>+current())))$('.summary')&&$('.summary').insertAdjacentHTML('beforeend','<br>计时项目将在次日 06:00 结算，结算前暂计 0 分。')
  if($('#shape'))plot(scores.map(x=>x.toFixed(1)))
 }
 function rules(){
@@ -674,13 +737,13 @@ const sayings=['今天做得到的小事，明天也值得再做一次。','把�
 let quoteIndex=0
 function rotate(){
  let q=$('#quote');q.textContent=sayings[quoteIndex++%sayings.length]
- if(!matchMedia('(prefers-reduced-motion: reduce)').matches)q.animate?.([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:550})
+ if(!matchMedia('(prefers-reduced-motion: reduce)').matches)q.animate&&q.animate([{opacity:0,transform:'translateY(5px)'},{opacity:1,transform:'none'}],{duration:550})
 }
 rotate();setInterval(rotate,10000)
 let refreshing=false
 
 function mealSource(row,k){
- return (row?.memories||[]).filter(m=>m.key===k).map(m=>[m.id,m.text,m.photo||''])
+ return (row&&row.memories||[]).filter(m=>m.key===k).map(m=>[m.id,m.text,m.photo||''])
 }
 function energyView(days,daily=false){
  const rows=[]
@@ -688,8 +751,8 @@ function energyView(days,daily=false){
  for(const d of days){
   const row=db.days[d]
   for(const k of meals){
-   if(!row?.events?.[k])continue
-   const r=row.energy?.[k],has=mealSource(row,k).length
+   if(!row||!row.events||!row.events[k])continue
+   const r=(row.energy||{})[k],has=mealSource(row,k).length
    if(r){sum+=r.total;count++}
    if(!daily&&!r)continue
    rows.push(`<div class="foodRow"><div class="row"><b>${daily?'':d.slice(5)+' · '}${titles[k]}</b>
@@ -717,7 +780,7 @@ function configured(id=provider){return sessionKeys.has(id)||savedKeys.has(id)}
 async function keyRequest(action,id,key=''){
  if(mobile){
   if(action!=='status'&&!Rixu.updateProvider(id,action,key))throw Error()
-  return {saved:!!Rixu.hasProvider?.(id),active:Rixu.activeProvider?.()||'deepseek',supported:!!Rixu.updateProvider}
+  return {saved:!!Rixu.hasProvider&&Rixu.hasProvider(id),active:(Rixu.activeProvider&&Rixu.activeProvider())||'deepseek',supported:!!Rixu.updateProvider}
  }
  const response=await fetch('/key',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,provider:id,key})})
  if(!response.ok)throw Error()
@@ -750,7 +813,10 @@ function showProvider(){
 }
 async function settings(){
  await keyReady
- selector.replaceChildren(...Object.entries(services).map(([id,x])=>new Option(x.name+(id===provider?' · 当前':configured(id)?' · 已配置':''),id)))
+ selector.textContent=''
+ for(const [id,x] of Object.entries(services)){
+  selector.add(new Option(x.name+(id===provider?' · 当前':configured(id)?' · 已配置':''),id))
+ }
  selector.value=provider
  showProvider()
  setupDialog.showModal()
@@ -780,7 +846,7 @@ async function changeKey(clear){
   $('#token').value=''
   setupDialog.close();keyDisplay()
   $('#mealState').textContent=''
- }catch{$('#keyState').textContent='密钥更新失败，请重新打开应用检查本机存储。'}
+ }catch(err){$('#keyState').textContent='密钥更新失败，请重新打开应用检查本机存储。'}
  finally{controls.forEach(b=>b.disabled=false);setupDialog.oncancel=null}
 }
 $('#forgetKey').onclick=()=>changeKey(true)
@@ -799,7 +865,7 @@ function reviewMeal(k){
  $('#sendMeal').onclick=()=>estimate(d,k,source)
  mealDialog.showModal()
 }
-mealDialog.onclose=()=>{$('#mealData').replaceChildren();$('#portion').value=''}
+mealDialog.onclose=()=>{$('#mealData').textContent='';$('#portion').value=''}
 async function askMeal(body){
  const mealKey=sessionKeys.get(provider)||''
  if(!mobile){
@@ -816,7 +882,7 @@ async function askMeal(body){
  })
 }
 window.mealReply=(id,status,data)=>{
- if(pendingMeal?.id!==id)return
+ if(!pendingMeal||pendingMeal.id!==id)return
  clearTimeout(pendingMeal.t)
  pendingMeal.resolve({status,content:new TextDecoder().decode(Uint8Array.from(atob(data),x=>x.charCodeAt(0)))})
  pendingMeal=null
@@ -853,7 +919,7 @@ async function estimate(d,k,source){
    if(text)content.push({type:'text',text})
    if(id&&photos){
     const img=new Image(),canvas=document.createElement('canvas')
-    img.src=src(id);await img.decode()
+    img.src=src(id);await imageReady(img)
     const ratio=Math.min(1,768/Math.max(img.width,img.height))
     canvas.width=Math.max(1,Math.round(img.width*ratio));canvas.height=Math.max(1,Math.round(img.height*ratio))
     canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height)
@@ -877,7 +943,7 @@ async function estimate(d,k,source){
    all('#energy details')[meals.filter(x=>db.days[d].energy[x]).indexOf(k)].open=true
   }
   toast(titles[k]+'约 '+result.total+' 千卡，已保存')
- }catch{state.textContent=error}
+ }catch(err){state.textContent=error}
  finally{lock(false);mealDialog.oncancel=null;writing=false}
 }
 
@@ -907,11 +973,11 @@ async function refreshDiary(){
    }
    db=r;render();restoreDraft(draft)
   }
- }catch{toast('无法刷新，请检查本地服务')}finally{refreshing=false}
+ }catch(err){toast('无法刷新，请检查本地服务')}finally{refreshing=false}
 }
 setInterval(()=>{if(!document.hidden)refreshDiary()},30000)
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)refreshDiary()})
 api().then(r=>{db=r;day=db.today;render()
- if(mobile&&Rixu.firstReview?.())$('#usage').showModal()
+ if(mobile&&Rixu.firstReview&&Rixu.firstReview())$('#usage').showModal()
 }).catch(()=>toast('读取失败，请重新打开日序'))
 </script></html>
