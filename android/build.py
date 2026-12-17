@@ -13,7 +13,8 @@ def run(*args):
     subprocess.run([str(x) for x in args],check=True,cwd=out)
 for d in ['classes','dex','assets']:
     (out/d).mkdir(parents=True,exist_ok=True)
-shutil.copyfile(root.parent/'index.html',out/'assets/index.html')
+for asset in ('index.html','sport.js','sport.css'):
+    shutil.copyfile(root.parent/asset,out/'assets'/asset)
 run(jdk/'javac','-encoding','UTF-8','--release','8','-cp',jar,'-d','classes',root/'Main.java',root/'Review.java')
 run(jdk/'java','-cp',tools/'lib/d8.jar','com.android.tools.r8.D8','--min-api','28','--lib',jar,'--output','dex',*list((out/'classes').rglob('*.class')))
 run(tools/('aapt2.exe' if os.name=='nt' else 'aapt2'),'compile','--dir',root/'res','-o','res.zip')

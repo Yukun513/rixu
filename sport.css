@@ -1,0 +1,117 @@
+.excard{background:white;border:1px solid #e5e9e1;border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.exhead{display:flex;justify-content:space-between;align-items:center;cursor:pointer;gap:8px}
+.setrow{display:flex;align-items:center;gap:8px;padding:7px 0;border-top:1px dashed #e5e9e1}
+.chk{width:28px;height:28px;border-radius:8px;border:1.5px solid #c8dbce;text-align:center;line-height:26px;cursor:pointer;flex:none;background:white}
+.chk.on{background:var(--green);color:white;border-color:var(--green)}
+.stepbtn{border:1px solid #e5e9e1;background:#f7f8f5;padding:6px 11px}
+.chip{display:inline-block;border:1px solid #dae3dc;border-radius:999px;padding:5px 12px;margin:3px 4px 3px 0;cursor:pointer;background:white;font-size:13px}
+.chip.on{background:var(--green);color:white}
+.field{display:block;width:100%;border:1px solid #e3e7e0;background:#fafbf8;padding:10px 12px;border-radius:12px;margin:6px 0}
+.progress{height:10px;background:#f0f1ed;border-radius:8px;overflow:hidden;margin:8px 0}
+.progress i{display:block;height:100%;background:var(--green)}
+.exgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px;margin-top:10px}
+.extile{position:relative;background:white;border:1px solid #e5e9e1;border-radius:18px;padding:12px 6px 10px;text-align:center;cursor:pointer;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.extile b{display:block;font-size:13px;margin-top:4px}
+.extile small{font-size:11px}
+.extile.sel{border-color:var(--green);box-shadow:0 0 0 2px #23645033}
+.extile.hasdone{background:#eef6f0}
+.extile.dragging{box-shadow:0 10px 24px #203b3240;transform:scale(1.06);opacity:.95}
+.extile.placeholder{border-style:dashed;background:#f1f3ee}
+.exicon{display:flex;align-items:center;justify-content:center;width:58px;height:58px;margin:0 auto;border-radius:50%;background:var(--gc,#eef4ee);color:#1d5c46;box-shadow:inset 0 0 0 1px #0000000d}
+.exicon svg{width:42px;height:42px}
+.extile[data-group="胸"]{--gc:#fbeae6}.extile[data-group="背"]{--gc:#e6eefb}
+.extile[data-group="肩"]{--gc:#fdf3dd}.extile[data-group="手臂"]{--gc:#e9f4e4}
+.extile[data-group="腿"]{--gc:#f0e9f8}.extile[data-group="核心"]{--gc:#e2f2f0}
+.exbadge{position:absolute;top:6px;right:6px;background:var(--green);color:white;font-size:11px;border-radius:999px;padding:1px 7px}
+.bodymap{padding:18px 20px}
+.bodyrow{display:flex;justify-content:center;gap:28px}
+.bodyrow figure{margin:0;text-align:center}
+.bodyrow figcaption{color:var(--muted);font-size:12px;margin-top:2px}
+.bodyfig{height:270px;max-width:42vw}
+.mlegend{display:flex;flex-wrap:wrap;gap:4px 12px;justify-content:center;margin-top:6px;color:var(--muted);font-size:11px}
+.mlegend i{width:10px;height:10px;border-radius:3px;display:inline-block;margin-right:4px;vertical-align:-1px;border:1px solid #00000014}
+#training .legend{display:flex;align-items:center;gap:3px;justify-content:center;margin-top:8px;color:var(--muted);font-size:11px}
+#training .legend i{width:22px;height:10px;border-radius:3px;display:inline-block}
+.bodyfigwrap{position:relative;width:150px;max-width:40vw;margin:0 auto}
+.bodyfigwrap img{width:100%;display:block}
+.bodysvg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;mix-blend-mode:multiply}.bodysvg path{fill:#cf2418;transition:opacity .45s}
+.extrack{overflow:hidden;position:relative;padding:14px 0 4px;touch-action:pan-y;cursor:grab;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+.extrack:active{cursor:grabbing}
+.exrail{display:flex;gap:14px;will-change:transform;width:max-content}
+.extile2{flex:none;width:104px;text-align:center;position:relative;transition:opacity .15s}
+.extile2 img{width:88px;height:88px;border-radius:50%;display:block;margin:0 auto;pointer-events:none;box-shadow:0 2px 8px #203b3214}
+.extile2 b{display:block;font-size:13px;margin-top:6px;white-space:nowrap}
+.extile2 small{font-size:11px}
+.extile2.center img{box-shadow:0 0 0 3px var(--green),0 6px 16px #203b3226}
+.extile2.reorder img{box-shadow:0 0 0 3px #dfa450,0 12px 24px #203b3240}
+.expos{text-align:center;color:var(--muted);font-size:12px;margin:2px 0 8px}
+.expos i{display:inline-block;width:6px;height:6px;border-radius:50%;background:#d8ddd4;margin:0 2px;vertical-align:1px}
+.expos i.on{background:var(--green);width:16px;border-radius:3px}
+@keyframes exExpand{from{opacity:0;transform:translateY(-10px) scale(.98)}to{opacity:1;transform:none}}
+#exDetail{animation:exExpand .35s cubic-bezier(.2,.9,.3,1.2);transform-origin:top center}
+.addset{display:block;width:100%;margin-top:12px;padding:12px;border:1.5px dashed #9db8a8;border-radius:14px;background:#eef6f0;color:#175441;font-weight:700;font-size:15px}
+.addset:enabled:hover{background:#ddefe2}
+.delset{color:#b0b6b0;font-size:16px;padding:2px 6px;line-height:1}
+.delset:hover{color:#c0392b;background:none}
+.sportchoice{display:block;width:100%;text-align:left;background:white;border:1px solid #e5e9e1;border-radius:20px;padding:26px 22px;margin:0 0 14px;font-size:24px;font-weight:800;color:#203b32;cursor:pointer;box-shadow:0 2px 10px #203b3210}
+.sportchoice:active{transform:scale(.99)}
+.sporttabs{display:flex;background:#eef1ea;border-radius:999px;padding:4px;margin:0 0 14px}
+.sporttabs button{flex:1;border:0;background:none;padding:10px;border-radius:999px;font-size:16px;font-weight:700;color:#68716c;cursor:pointer}
+.sporttabs button.on{background:var(--green);color:white}
+.cardiocard{background:white;border:1px solid #e5e9e1;border-radius:16px;padding:16px;margin-bottom:12px}
+.cardiocard b{font-size:16px;display:block;text-align:center;margin-top:6px}
+.cardiogrid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.cardiocard img{width:72px;height:72px;border-radius:50%;display:block;margin:0 auto}
+.cardiocard .field{text-align:center;margin:0}
+.sportchoice{display:flex;align-items:center;gap:18px}
+.sportchoice img{width:84px;height:84px;border-radius:50%}
+.cardiorow{display:flex;gap:10px;align-items:center;margin-top:10px}
+.cardiorow input{flex:1}
+.extile2{padding:10px 2px;min-height:150px;cursor:pointer}
+.bbhead{display:flex;align-items:center;gap:14px;margin:4px 0 14px}.bbhead img{width:64px;height:64px;border-radius:50%}.bbhead h2{font-size:26px}
+.bbcard{display:flex;align-items:center;gap:16px;background:white;border:1px solid #e5e9e1;border-radius:18px;padding:16px 18px;margin-bottom:12px}
+.bbicon{width:56px;height:56px;flex:none;border-radius:50%;background:var(--green);color:white;display:flex;align-items:center;justify-content:center}
+.bbicon svg{width:30px;height:30px}
+.bbcard label{font-size:14px;color:var(--muted);display:block}
+.bbnum{display:flex;align-items:baseline;gap:6px}.bbnum input{width:110px;border:0;background:none;font-size:32px;font-weight:800;color:#173f31;padding:0;outline:none;-moz-appearance:textfield;appearance:textfield}
+.bbnum input::-webkit-inner-spin-button{appearance:none}.bbnum span{font-size:16px;font-weight:700;color:#173f31}
+.bbnote{width:100%;border:1px solid #e3e7e0;background:white;padding:13px 16px;border-radius:14px}
+.bbweek{background:white;border:1px solid #e5e9e1;border-radius:18px;padding:16px 18px;margin-top:14px}
+.bbweek h3{margin:0 0 10px;font-size:16px}.bbstats{display:flex;text-align:center}.bbstats div{flex:1}.bbstats b{font-size:22px;color:var(--green);display:block}.bbstats small{color:var(--muted)}
+.cardiocard.bbentry{cursor:pointer}.cardiocard.bbentry:active{transform:scale(.98)}
+.duration .trainingLink{display:inline-flex;align-items:center;gap:4px;flex-wrap:wrap}
+#sportOpen{font-size:12px;line-height:1.4;background:#e5f1ea;color:#185a45;border-radius:8px;padding:5px 7px;font-weight:600}
+#training{width:96vw;max-width:660px;max-height:93vh;padding:0;background:#f8f8f4;overscroll-behavior:contain;line-height:1.5}
+#training[open]{animation:liftTraining .2s ease-out}
+@keyframes liftTraining{from{opacity:0;transform:translateY(14px)}}
+#trainingHead{position:sticky;top:0;z-index:8;background:#fffefa;border-bottom:1px solid #e3e8e0;padding:10px;display:flex;align-items:center;justify-content:space-between;text-align:center}
+#trainingHead button{color:var(--green);font-size:14px;padding:10px}
+#trainingHead small{display:block}
+#workoutBody{padding:16px}
+#trainingNotice{position:sticky;top:74px;z-index:9;text-align:center;color:white;background:#225943;padding:8px}
+#training .cardiogrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+#training .field{min-width:0;padding:9px 4px}
+#training .cardiocard{padding:12px 8px}
+#training .cardiocard img{max-width:100%;height:auto}
+#training .bodyrow{gap:10px}
+#training .bodymap{padding:14px 8px}
+#training .bodyfigwrap{max-width:100%}
+#training .bodyrow figure{min-width:0}
+#training .chip{cursor:pointer}
+#training #workoutBody .chip{padding:6px 5px;padding:6px clamp(4px,1.8vw,12px);margin-right:3px}
+#training #workoutBody .chip:last-child{margin-right:0}
+#training .bbnum input{padding:4px}
+#training .bbcard>div{min-width:0}
+#training .sportchoice{font-size:18px;font-weight:600}
+#training .extrack img{pointer-events:none}
+#training .extrack{user-select:none;-webkit-user-select:none}
+#training .extile2{min-height:168px}
+@media(max-width:540px){
+ #training{height:100%;width:100%;max-width:100vw;max-height:100%;border-radius:0}
+ #workoutBody{padding:12px}
+ #training .cardiogrid{gap:7px}
+ #training .cardiocard{margin-bottom:0}
+ #sportOpen{padding:5px 4px;font-size:11px}
+}
+@media(max-width:340px){#training .cardiogrid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(prefers-reduced-motion:reduce){#training[open],#training #exDetail{animation:none}}

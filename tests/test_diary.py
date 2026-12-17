@@ -125,6 +125,17 @@ class SectionTest(unittest.TestCase):
             self.assertRaises(ValueError,app.data,
                 {'day':'2026-12-14','section':sec,'items':[]},self.now)
 
+    def test_per_set_weights(self):
+        # ws 每组重量：合法保存，长度不一致/越界/非重量动作带 ws 拒绝
+        r=app.data({'day':'2026-12-14','section':'strength','items':[
+            {'name':'高位下拉','metric':'weight_reps','w':64,'sets':[12,12,10],'ws':[64,64,68]}]},self.now)
+        self.assertEqual(r['days']['2026-12-14']['strength'][0]['ws'],[64,64,68])
+        for bad in [{'name':'高位下拉','w':64,'sets':[12,12],'ws':[64]},
+                    {'name':'高位下拉','w':64,'sets':[12],'ws':[501]},
+                    {'name':'引体向上','metric':'reps','w':0,'sets':[6],'ws':[0]}]:
+            with self.assertRaises(Exception):
+                app.data({'day':'2026-12-14','section':'strength','items':[bad]},self.now)
+
     def test_cardio(self):
         r=app.data({'day':'2026-12-14','section':'cardio',
             'items':[{'name':'羽毛球','minutes':90},{'name':'跑步','minutes':30}]},self.now)

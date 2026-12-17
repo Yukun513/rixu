@@ -34,6 +34,23 @@ class ImportNotionTest(unittest.TestCase):
         self.assertFalse(app.NOTION_PATH.match('users/me'))
         self.assertFalse(app.NOTION_PATH.match('pages/../../search'))
         self.assertRaises(ValueError, app.notion_call, dict(method='DELETE',path='pages',body=None))
+    def test_notion_call_reads_notion_slot(self):
+        # notion_call 必须从 notion 槽位读 Token（回归：曾误传 slot= 参数）
+        orig=app.vault
+        app.vault=lambda action,key='',provider='deepseek': 'tok-12345678' if provider=='notion' else ''
+        seen={}
+        class Resp:
+            status=200
+            def read(self,n=-1): return b'{"ok":true}'
+            def __enter__(self): return self
+            def __exit__(self,*a): return False
+        def opener(req,timeout=0):
+            seen['auth']=req.headers.get('Authorization'); return Resp()
+        try:
+            r=app.notion_call(dict(method='GET',path='databases/'+'a'*32,body=None),opener=opener)
+        finally:
+            app.vault=orig
+        self.assertEqual((r['status'],seen['auth']),(200,'Bearer tok-12345678'))
     def test_vault_notion_slot(self):
         st=app.vault('status',provider='notion'); self.assertEqual((st['saved'],st['active']),(False,'deepseek'))
         self.assertRaises((ValueError,KeyError), app.vault, 'status', provider='bogus')

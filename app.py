@@ -373,7 +373,7 @@ def notion_call(payload, opener=urllib.request.urlopen):
         raise ValueError
     if body is not None and not isinstance(body, dict):
         raise ValueError
-    token = vault('load', slot='notion')
+    token = vault('load', provider='notion')
     if not token:
         raise ValueError
     req = urllib.request.Request('https://api.notion.com/v1/' + path, method=method,
@@ -407,6 +407,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.headers.get('Host') != self.server.addr:
             return self.send_error(403)
+        if self.path in ('/sport.js','/sport.css'):
+            mime = 'application/javascript' if self.path.endswith('.js') else 'text/css'
+            return self.reply((ROOT/self.path[1:]).read_bytes(), mime)
         if self.path == '/':
             return self.reply((ROOT/'index.html').read_bytes(), 'text/html')
         if re.fullmatch(r'/photo/[a-f0-9]{32}',self.path):

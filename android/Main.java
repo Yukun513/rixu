@@ -34,7 +34,10 @@ public class Main extends Activity {
             @Override public boolean onShowFileChooser(WebView w, ValueCallback<Uri[]> cb, FileChooserParams args){
                 if(picker!=null) picker.onReceiveValue(null);
                 picker=cb;
-                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*");
+                String[] types=args.getAcceptTypes();
+                boolean json=false;
+                if(types!=null)for(String t:types)if(t!=null&&t.contains("json"))json=true;
+                Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType(json?"*/*":"image/*");
                 try {startActivityForResult(i,31);}
                 catch(ActivityNotFoundException ex){picker=null;cb.onReceiveValue(null);}
                 return true;
@@ -269,13 +272,17 @@ public class Main extends Activity {
         @JavascriptInterface public boolean save(String s) {return prefs.edit().putString("entries",s).commit();}
         @JavascriptInterface public long now() {return System.currentTimeMillis();}
         @JavascriptInterface public boolean access() {
-            AppOpsManager ops=getSystemService(AppOpsManager.class);
-            return ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),getPackageName())==AppOpsManager.MODE_ALLOWED;
+            try {
+                AppOpsManager ops=getSystemService(AppOpsManager.class);
+                return ops!=null && ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS,android.os.Process.myUid(),getPackageName())==AppOpsManager.MODE_ALLOWED;
+            } catch(RuntimeException unavailable) {
+                return false;
+            }
         }
         @JavascriptInterface public void permission() {
             runOnUiThread(()->{
                 try {startActivity(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS));}
-                catch(ActivityNotFoundException e) {android.widget.Toast.makeText(Main.this,"请在设置中搜索使用情况访问权限",1).show();}
+                catch(ActivityNotFoundException | SecurityException e) {android.widget.Toast.makeText(Main.this,"请在设置中搜索使用情况访问权限",1).show();}
             });
         }
         @JavascriptInterface public String review(long start) {
